@@ -22,3 +22,11 @@ repos:
         entry: uv run --locked --only-dev ruff format --check
         language: system
         files: '\.pyi?$'
+      - id: web-check
+        name: Oxfmt and Oxlint (staged web files)
+        entry: >-
+          bash -c 'cd web || exit; files=(); for file do files+=("${file#web/}"); done;
+          exec pnpm exec vp check --deny-warnings "${files[@]}"' --
+        language: system
+        files: '^web/.*\.[cm]?(ts|tsx|js|jsx)$'
+        exclude: '^web/tools/oxlint/anti-slop/'

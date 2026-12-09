@@ -31,3 +31,7 @@ bin-release/
 /.pytest_cache/
 /.ruff_cache/
 __pycache__/
+
+# TypeScript
+/web/node_modules/
+/web/dist/
