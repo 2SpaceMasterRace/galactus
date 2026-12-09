@@ -6,32 +6,32 @@ import { importBoundaryViolation } from "../../tools/oxlint/import-boundaries.ts
 
 const sourceRoot = fileURLToPath(new URL("../../src/", import.meta.url));
 
-it("keeps domain imports in the domain at any directory depth", () => {
+it("keeps tracking imports in tracking at any directory depth", () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom("items", "runs", "stages"), { maxLength: 8 }), (parts) => {
-      const importer = join(sourceRoot, "domain", ...parts, "run.ts");
+      const importer = join(sourceRoot, "tracking", ...parts, "run.ts");
       const fromSourceRoot = "../".repeat(parts.length + 1);
 
-      expect(importBoundaryViolation(importer, `${fromSourceRoot}domain/stage`)).toBeUndefined();
+      expect(importBoundaryViolation(importer, `${fromSourceRoot}tracking/stage`)).toBeUndefined();
       expect(importBoundaryViolation(importer, `${fromSourceRoot}services/api`)).toBe(
-        "impureDomain",
+        "trackingImport",
       );
     }),
   );
 });
 
-it("keeps framework and browser dependencies out of the domain", () => {
-  const importer = join(sourceRoot, "domain", "run.ts");
+it("keeps framework and browser dependencies out of tracking", () => {
+  const importer = join(sourceRoot, "tracking", "run.ts");
 
-  expect(importBoundaryViolation(importer, "solid-js")).toBe("impureDomain");
-  expect(importBoundaryViolation(importer, "effect")).toBe("impureDomain");
+  expect(importBoundaryViolation(importer, "solid-js")).toBe("trackingImport");
+  expect(importBoundaryViolation(importer, "effect")).toBe("trackingImport");
 });
 
-it("lets features use state and their own modules", () => {
-  const importer = join(sourceRoot, "features", "overview", "page.tsx");
+it("lets pages use state and their own modules", () => {
+  const importer = join(sourceRoot, "pages", "overview", "page.tsx");
 
   expect(importBoundaryViolation(importer, "./chart")).toBeUndefined();
   expect(importBoundaryViolation(importer, "../../state/runs")).toBeUndefined();
-  expect(importBoundaryViolation(importer, "/src/features/../services/api")).toBe("featureService");
-  expect(importBoundaryViolation(importer, "../lineage/page")).toBe("crossFeature");
+  expect(importBoundaryViolation(importer, "/src/pages/../services/api")).toBe("pageService");
+  expect(importBoundaryViolation(importer, "../lineage/page")).toBe("crossPage");
 });

@@ -15,7 +15,7 @@ pnpm check
 ## Lint and type policy
 
 - **Keep evidence in the type.** Decode `unknown` at the input boundary into a named type. Oxlint rejects `Record<string, unknown>`, `any`, non-null assertions, and type assertions other than `as const`. For a necessary assertion, use a narrow suppression with a `SAFETY:` explanation. `@ts-expect-error` needs a reason.
-- **Keep import directions clear.** In application code, domain modules only import domain modules. Features read through state instead of importing services directly, and do not import other features.
+- **Keep import directions clear.** Modules in `web/src/tracking/` only import other tracking modules. Pages in `web/src/pages/` read through state instead of importing services directly, and do not import other pages.
 - **Model failures and states.** Use a discriminated union and an exhaustive match when variants carry different data. Use Effect tagged errors for failures callers can handle. The selected [anti-slop rules](https://github.com/dmmulroy/anti-slop/tree/63dbb09f73438e550a6991dc6d778f979ffbf183) reject manual `_tag` branches and module mocking. Tests can supply a test service or clock instead.
 - **Keep the compiler separate.** Oxlint uses syntax-only rules; `pnpm typecheck` runs the native TypeScript 7 compiler. Use Vitest and fast-check for logic that can run without a browser.
 
