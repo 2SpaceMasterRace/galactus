@@ -1,0 +1,3 @@
+disallowed-methods = [
+    { path = "alloc::boxed::Box::leak", reason = "Keep native resources owned so they can be released" },
+]

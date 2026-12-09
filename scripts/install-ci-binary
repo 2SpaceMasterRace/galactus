@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+# shellcheck source=scripts/rust-tool-versions.env
+source scripts/rust-tool-versions.env
+
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+mkdir -p "$HOME/.local/bin"
+
+case "${1:?provide jq or actionlint}" in
+    jq)
+        url="https://github.com/jqlang/jq/releases/download/jq-$JQ_VERSION/jq-linux-amd64"
+        curl --fail --silent --show-error --location --retry 3 "$url" --output "$temp/jq"
+        printf '%s  %s\n' "$JQ_LINUX_SHA256" "$temp/jq" | sha256sum -c -
+        install -m 755 "$temp/jq" "$HOME/.local/bin/jq"
+        ;;
+    actionlint)
+        url="https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+        curl --fail --silent --show-error --location --retry 3 "$url" --output "$temp/actionlint.tar.gz"
+        printf '%s  %s\n' "$ACTIONLINT_LINUX_SHA256" "$temp/actionlint.tar.gz" | sha256sum -c -
+        tar -xzf "$temp/actionlint.tar.gz" -C "$temp" actionlint
+        install -m 755 "$temp/actionlint" "$HOME/.local/bin/actionlint"
+        ;;
+    *) printf 'Unknown CI binary: %s\n' "$1" >&2; exit 2 ;;
+esac

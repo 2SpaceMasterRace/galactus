@@ -1,0 +1,27 @@
+[workspace]
+members = ["crates/galactus-kernels", "crates/galactus-py"]
+default-members = ["crates/galactus-kernels"]
+exclude = ["crates/galactus-kernels/fuzz"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/2SpaceMasterRace/galactus"
+
+[workspace.dependencies]
+pyo3 = "0.30.1"
+
+[workspace.lints.rust]
+missing_docs = "deny"
+unreachable_pub = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(kani)", "cfg(loom)"] }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+missing_safety_doc = "deny"
+undocumented_unsafe_blocks = "deny"

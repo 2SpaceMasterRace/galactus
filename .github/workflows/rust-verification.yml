@@ -1,0 +1,121 @@
+name: Rust verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crates/**'
+      - 'scripts/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/rust-verification.yml'
+  schedule:
+    - cron: '27 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verification:
+    name: ${{ matrix.check }}
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [miri, kani]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find verification target
+        id: target
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          if ./scripts/check-rust available "$CHECK"; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            ./scripts/check-rust "$CHECK"
+          fi
+      - name: Install Miri
+        if: matrix.check == 'miri' && steps.target.outputs.present == 'true'
+        run: |
+          source scripts/rust-tool-versions.env
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri --component rust-src
+      - name: Install Kani
+        if: matrix.check == 'kani' && steps.target.outputs.present == 'true'
+        run: ./scripts/check-rust install kani
+      - name: Run verification
+        if: steps.target.outputs.present == 'true'
+        env:
+          CHECK: ${{ matrix.check }}
+        run: ./scripts/check-rust "$CHECK"
+
+  fuzz:
+    name: Fuzz kernels
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find fuzz targets
+        id: target
+        run: |
+          if ./scripts/check-rust available fuzz; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            ./scripts/check-rust fuzz
+          fi
+      - name: Install nightly and cargo-fuzz
+        if: steps.target.outputs.present == 'true'
+        run: |
+          source scripts/rust-tool-versions.env
+          rustup toolchain install "$RUST_NIGHTLY" --profile minimal
+          ./scripts/check-rust install cargo-fuzz
+      - name: Run fuzz targets
+        if: steps.target.outputs.present == 'true'
+        run: ./scripts/check-rust fuzz
+      - name: Preserve failing inputs
+        if: failure() && steps.target.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-fuzz-failures
+          path: crates/galactus-kernels/fuzz/artifacts/
+          if-no-files-found: ignore
+
+  rust-api:
+    name: Rust API compatibility
+    if: github.event_name != 'schedule' && vars.RUST_SEMVER_BASELINE != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GALACTUS_RUST_SEMVER_BASELINE: ${{ vars.RUST_SEMVER_BASELINE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find public Rust API
+        id: target
+        run: |
+          cat scripts/rust-tool-versions.env >> "$GITHUB_ENV"
+          ./scripts/install-ci-binary jq
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          if ./scripts/check-rust available semver; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            ./scripts/check-rust semver
+          fi
+      - name: Install cargo-semver-checks
+        if: steps.target.outputs.present == 'true'
+        uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-semver-checks@${{ env.CARGO_SEMVER_CHECKS_VERSION }}
+      - name: Verify public API compatibility
+        if: steps.target.outputs.present == 'true'
+        run: ./scripts/check-rust semver

@@ -1,0 +1,11 @@
+[package]
+name = "galactus-kernels"
+description = "Pure Rust kernels for the Galactus data pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

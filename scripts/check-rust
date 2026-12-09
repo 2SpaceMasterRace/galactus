@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+# shellcheck source=scripts/rust-tool-versions.env
+source scripts/rust-tool-versions.env
+
+kernels=galactus-kernels
+kernel_dir=crates/galactus-kernels
+
+run() {
+    printf '+'
+    printf ' %q' "$@"
+    printf '\n'
+    "$@"
+}
+
+has_target() {
+    case "$1" in
+        loom|miri) [[ -f "$kernel_dir/tests/$1.rs" ]] ;;
+        kani) [[ -f "$kernel_dir/src/proofs.rs" ]] ;;
+        fuzz) [[ -f "$kernel_dir/fuzz/Cargo.toml" ]] ;;
+        semver)
+            [[ -n "${GALACTUS_RUST_SEMVER_BASELINE:-}" ]] || return 1
+            local publishable
+            publishable=$(cargo metadata --locked --no-deps --format-version 1 |
+                jq --arg package "$kernels" \
+                    'any(.packages[]; .name == $package and .publish != [])') || exit 2
+            [[ "$publishable" == true ]]
+            ;;
+        *) printf 'Unknown verification check: %s\n' "$1" >&2; exit 2 ;;
+    esac
+}
+
+install_tool() {
+    local package version
+    case "$1" in
+        cargo-deny) package=$1; version=$CARGO_DENY_VERSION ;;
+        cargo-fuzz) package=$1; version=$CARGO_FUZZ_VERSION ;;
+        cargo-llvm-lines) package=$1; version=$CARGO_LLVM_LINES_VERSION ;;
+        cargo-machete) package=$1; version=$CARGO_MACHETE_VERSION ;;
+        cargo-semver-checks) package=$1; version=$CARGO_SEMVER_CHECKS_VERSION ;;
+        kani) package=kani-verifier; version=$KANI_VERSION ;;
+        *) printf 'Unknown Rust tool: %s\n' "$1" >&2; exit 2 ;;
+    esac
+
+    run cargo install --locked --version "=$version" "$package"
+    if [[ "$1" == kani ]]; then
+        run cargo kani setup
+    fi
+}
+
+check_staged_format() (
+    local file formatted result=0
+    formatted=$(mktemp)
+    trap 'rm -f "$formatted"' EXIT
+
+    for file in "$@"; do
+        # Reading stdin keeps rustfmt from walking unstaged child modules.
+        rustfmt --edition 2024 --emit stdout < "$file" > "$formatted"
+        if ! diff -u -L "$file" -L "$file (rustfmt)" "$file" "$formatted"; then
+            result=1
+        fi
+    done
+    return "$result"
+)
+
+check_dependencies() {
+    printf '+ cargo metadata --locked --all-features --format-version 1 | jq -e -f scripts/kernel-dependencies.jq\n'
+    cargo metadata --locked --all-features --format-version 1 |
+        jq -e -f scripts/kernel-dependencies.jq
+}
+
+case "${1:-check}" in
+    check)
+        run cargo fmt --all -- --check
+        check_dependencies
+        run cargo clippy --locked -p "$kernels" --all-targets -- -D warnings
+        run cargo doc --locked -p "$kernels" --no-deps
+        run cargo test --locked -p "$kernels"
+        ;;
+    dependencies) check_dependencies ;;
+    binding)
+        run cargo clippy --locked -p galactus-py --all-targets -- -D warnings
+        run cargo doc --locked -p galactus-py --no-deps
+        run cargo build --locked -p galactus-py
+        ;;
+    deny) run cargo deny --locked check advisories licenses ;;
+    format-files) shift; check_staged_format "$@" ;;
+    available) has_target "${2:?provide a verification check}" ;;
+    install) install_tool "${2:?provide a Rust tool name}" ;;
+    machete) run cargo machete ;;
+    timings) run cargo build --locked -p "$kernels" --timings ;;
+    llvm-lines) run cargo llvm-lines --locked -p "$kernels" ;;
+    loom|miri|kani|fuzz|semver)
+        if ! has_target "$1"; then
+            printf 'Skipped %s: no verification target or release baseline is configured.\n' "$1"
+            exit 0
+        fi
+
+        case "$1" in
+            loom)
+                export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cfg loom"
+                run cargo test --locked -p "$kernels" --test loom
+                ;;
+            miri)
+                export MIRIFLAGS="${MIRIFLAGS:+$MIRIFLAGS }-Zmiri-strict-provenance"
+                run cargo "+$RUST_NIGHTLY" miri test --locked -p "$kernels" --test miri
+                ;;
+            kani)
+                run cargo kani -p "$kernels"
+                ;;
+            fuzz)
+                cd "$kernel_dir"
+                targets=$(cargo "+$RUST_NIGHTLY" fuzz list)
+                if [[ -z "$targets" ]]; then
+                    printf 'Skipped fuzz: no fuzz targets are registered.\n'
+                    exit 0
+                fi
+                while IFS= read -r target; do
+                    run cargo "+$RUST_NIGHTLY" fuzz run "$target" -- "-max_total_time=${FUZZ_SECONDS:-300}"
+                done <<< "$targets"
+                ;;
+            semver)
+                run cargo semver-checks check-release -p "$kernels" \
+                    --baseline-version "$GALACTUS_RUST_SEMVER_BASELINE"
+                ;;
+        esac
+        ;;
+    *)
+        printf 'Usage: %s [check|binding|deny|dependencies|format-files|machete|timings|llvm-lines|loom|miri|kani|fuzz|semver|available|install]\n' "$0" >&2
+        exit 2
+        ;;
+esac
