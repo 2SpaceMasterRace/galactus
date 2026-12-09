@@ -12,3 +12,13 @@ repos:
         entry: scripts/check-rust format-files
         language: system
         types: [rust]
+      - id: ruff
+        name: Ruff lint (staged Python files)
+        entry: uv run --locked --only-dev ruff check
+        language: system
+        files: '\.pyi?$'
+      - id: ruff-format
+        name: Ruff format (staged Python files)
+        entry: uv run --locked --only-dev ruff format --check
+        language: system
+        files: '\.pyi?$'

@@ -22,3 +22,12 @@ bin-release/
 /crates/galactus-kernels/fuzz/target/
 /crates/galactus-kernels/fuzz/artifacts/
 /crates/galactus-kernels/fuzz/corpus/
+
+# Python
+/.venv/
+/dist/
+/.hypothesis/
+/.import_linter_cache/
+/.pytest_cache/
+/.ruff_cache/
+__pycache__/
