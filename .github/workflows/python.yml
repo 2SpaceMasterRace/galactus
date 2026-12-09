@@ -1,0 +1,63 @@
+name: Python
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install locked dependencies without building Galactus
+        run: uv sync --locked --no-install-project
+      - name: Format and lint
+        run: |
+          uv run --no-sync ruff format --check
+          uv run --no-sync ruff check
+      - name: Check types and imports
+        run: |
+          uv run --no-sync ty check
+          PYTHONPATH=python uv run --no-sync lint-imports
+      - name: Test from source
+        run: uv run --no-sync pytest -o pythonpath=python
+
+  wheel:
+    name: Native wheel checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Build the wheel with the locked Rust dependencies
+        env:
+          MATURIN_PEP517_ARGS: --locked
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/galactus-wheel"
+      - name: Install the wheel and import the Rust extension
+        run: |
+          uv sync --locked --no-install-project
+          uv pip install --no-deps "$RUNNER_TEMP"/galactus-wheel/*.whl
+          uv run --no-sync python -I -c 'from galactus import _core; print(_core.__file__)'
+      - name: Compare the native and reference backends
+        run: |
+          if [[ -d tests/native ]]; then
+            uv run --no-sync pytest tests/native
+          else
+            echo "Skipped: there are no backend comparison tests yet."
+          fi

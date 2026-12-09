@@ -2,15 +2,6 @@ name: Rust
 
 on:
   pull_request:
-    paths:
-      - 'crates/**'
-      - 'scripts/**'
-      - 'Cargo.*'
-      - 'rust-toolchain.toml'
-      - 'clippy.toml'
-      - 'deny.toml'
-      - '.pre-commit-config.yaml'
-      - '.github/workflows/**'
   push:
     branches: [main]
     paths:
@@ -20,6 +11,7 @@ on:
       - 'rust-toolchain.toml'
       - 'clippy.toml'
       - 'deny.toml'
+      - '.python-version'
       - '.pre-commit-config.yaml'
       - '.github/workflows/**'
   workflow_dispatch:
@@ -79,11 +71,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Read tool versions
-        run: cat scripts/rust-tool-versions.env >> "$GITHUB_ENV"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ env.PYO3_PYTHON_VERSION }}
+          python-version-file: .python-version
       - name: Check bindings
         run: ./scripts/check-rust binding
 
