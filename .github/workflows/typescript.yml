@@ -1,0 +1,110 @@
+name: TypeScript
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: typescript-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  checks:
+    name: TypeScript checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check formatting and lint
+        run: |
+          pnpm format:check
+          pnpm lint
+      - name: Check types
+        run: pnpm typecheck
+      - name: Run unit and property tests
+        run: pnpm test
+
+  browser:
+    name: Bombadil browser checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find the replay app and Bombadil specification
+        id: replay
+        run: |
+          if [[ -f index.html ]]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipped: the web app does not have an entry point yet."
+          fi
+          if [[ -f tests/bombadil/specification.ts ]]; then
+            test -f index.html || { echo "Bombadil needs web/index.html."; exit 1; }
+            echo "spec=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipped: there is no Bombadil specification yet."
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.replay.outputs.app == 'true'
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.replay.outputs.app == 'true'
+        with:
+          package_json_file: web/package.json
+      - name: Build the app with recorded data
+        if: steps.replay.outputs.app == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build --mode replay
+      - name: Serve the build
+        if: steps.replay.outputs.spec == 'true'
+        run: |
+          log="$RUNNER_TEMP/web-preview.log"
+          pnpm exec vp preview --host 127.0.0.1 --port 4173 --strictPort > "$log" 2>&1 &
+          if ! curl --fail --silent --show-error --retry 12 --retry-connrefused \
+              --retry-max-time 30 --max-time 3 http://127.0.0.1:4173/ > /dev/null; then
+            cat "$log"
+            exit 1
+          fi
+      - uses: antithesishq/bombadil-action@d4f3fa478dfd54605f544d2c0d5f0fcfdeeec893 # v3
+        id: bombadil
+        if: steps.replay.outputs.spec == 'true'
+        with:
+          version: '0.8.1'
+          chrome-version: '159.0.8154.59'
+          origin: http://127.0.0.1:4173
+          specification: web/tests/bombadil/specification.ts
+          time-limit: 45s
+          width: '1280'
+          height: '900'
+          exit-on-violation: true
+          output-path: ${{ runner.temp }}/bombadil
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.bombadil.outcome == 'failure'
+        with:
+          name: bombadil-trace
+          path: ${{ runner.temp }}/bombadil
