@@ -16,13 +16,13 @@ function importedParts(filename: string, specifier: string): string[] {
 }
 
 export function importBoundaryViolation(filename: string, specifier: string) {
-  const [layer, feature] = sourceParts(filename);
-  const [targetLayer, targetFeature] = importedParts(filename, specifier);
+  const [layer, page] = sourceParts(filename);
+  const [targetLayer, targetPage] = importedParts(filename, specifier);
 
-  if (layer === "domain" && targetLayer !== "domain") return "impureDomain";
-  if (layer === "features" && targetLayer === "services") return "featureService";
-  if (layer === "features" && targetLayer === "features" && feature !== targetFeature) {
-    return "crossFeature";
+  if (layer === "tracking" && targetLayer !== "tracking") return "trackingImport";
+  if (layer === "pages" && targetLayer === "services") return "pageService";
+  if (layer === "pages" && targetLayer === "pages" && page !== targetPage) {
+    return "crossPage";
   }
   return undefined;
 }
@@ -30,9 +30,9 @@ export function importBoundaryViolation(filename: string, specifier: string) {
 export const importBoundariesRule = defineRule({
   meta: {
     messages: {
-      impureDomain: "Domain modules can only import other domain modules.",
-      featureService: "Use state to access services from a feature.",
-      crossFeature: "Features cannot import each other. Move shared code to its owning module.",
+      trackingImport: "Modules in tracking/ can only import other modules in tracking/.",
+      pageService: "Use state to access services from a page.",
+      crossPage: "Pages cannot import each other. Move shared code to its owning module.",
     },
   },
   create(context) {
