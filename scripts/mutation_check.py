@@ -24,21 +24,37 @@ def main() -> None:
             ignore=shutil.ignore_patterns("__pycache__"),
         )
         shutil.copytree(
-            root / "tests", workspace / "tests", ignore=shutil.ignore_patterns("__pycache__")
+            root / "tests",
+            workspace / "tests",
+            ignore=shutil.ignore_patterns("__pycache__"),
         )
-        config = (root / "pyproject.toml").read_text().replace('pythonpath = ["python"]\n', "")
-        config = config.replace('source_paths = ["python/galactus"]', 'source_paths = ["galactus"]')
+        config = (
+            (root / "pyproject.toml")
+            .read_text()
+            .replace('pythonpath = ["python"]\n', "")
+        )
+        config = config.replace(
+            'source_paths = ["python/galactus"]', 'source_paths = ["galactus"]'
+        )
         config = config.replace(
             'only_mutate = ["python/galactus/_reference/*"]',
             'only_mutate = ["galactus/_reference/*"]',
         )
-        config = config.replace('also_copy = ["tests", "schemas"]', 'also_copy = ["tests"]')
+        config = config.replace(
+            'also_copy = ["tests", "schemas"]', 'also_copy = ["tests"]'
+        )
         (workspace / "pyproject.toml").write_text(config)
         environment = dict(os.environ)
         environment.pop("PYTHONPATH", None)
         tool = Path(sys.executable).parent / "mutmut"
         result = subprocess.run(
-            [str(tool), "run", "galactus._reference.bpe.x__merge__mutmut*", "--max-children", "2"],
+            [
+                str(tool),
+                "run",
+                "galactus._reference.bpe.x__merge__mutmut*",
+                "--max-children",
+                "2",
+            ],
             cwd=workspace,
             env=environment,
             check=False,
@@ -53,10 +69,14 @@ def main() -> None:
             text=True,
             check=True,
         )
-        relevant = [line for line in report.stdout.splitlines() if "x__merge__mutmut" in line]
+        relevant = [
+            line for line in report.stdout.splitlines() if "x__merge__mutmut" in line
+        ]
         if any("killed" not in line and "timeout" not in line for line in relevant):
             sys.stderr.write(
-                "Some selected mutations survived or were untested:\n" + "\n".join(relevant) + "\n"
+                "Some selected mutations survived or were untested:\n"
+                + "\n".join(relevant)
+                + "\n"
             )
             raise SystemExit(1)
 

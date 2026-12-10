@@ -21,6 +21,7 @@ from pydantic import TypeAdapter
 
 
 def main() -> None:
+    """Export the HTTP boundary schemas and OpenAPI contract."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
@@ -39,7 +40,10 @@ def main() -> None:
             TablesModel,
         )
     }
-    with TemporaryDirectory() as temp, ServiceClient(temp, backend="reference") as service:
+    with (
+        TemporaryDirectory() as temp,
+        ServiceClient(temp, backend="reference") as service,
+    ):
         schemas["openapi"] = create_app(service).openapi()
     for name, schema in schemas.items():
         output = json.dumps(schema, sort_keys=True, indent=2) + "\n"

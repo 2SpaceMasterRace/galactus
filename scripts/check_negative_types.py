@@ -6,13 +6,23 @@ from tempfile import TemporaryDirectory
 
 
 def main() -> None:
+    """Verify that intentionally invalid SDK examples fail type checking."""
     root = Path.cwd()
     with TemporaryDirectory() as temp:
         for fixture in Path("tests/typing/should_fail").glob("*.py.txt"):
             path = Path(temp) / fixture.stem
             path.write_text(fixture.read_text())
             result = subprocess.run(
-                ["uv", "run", "ty", "check", "--project", str(root), str(path)],
+                [
+                    "uv",
+                    "run",
+                    "--no-sync",
+                    "ty",
+                    "check",
+                    "--project",
+                    str(root),
+                    str(path),
+                ],
                 capture_output=True,
                 text=True,
                 check=False,

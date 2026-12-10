@@ -14,6 +14,7 @@ from redis.exceptions import ConnectionError
 
 
 def main() -> None:
+    """Run integration tests against an isolated local Redis process."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--redis-server", default="redis-server")
     args = parser.parse_args()
@@ -53,7 +54,13 @@ def main() -> None:
                 else:
                     raise RuntimeError("temporary Redis did not start")
             result = subprocess.run(
-                [sys.executable, "-m", "pytest", "tests/integration/test_redis.py", "-q"],
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "tests/integration/test_redis.py",
+                    "-q",
+                ],
                 env=dict(os.environ, GALACTUS_REDIS_URL=url),
                 check=False,
             )

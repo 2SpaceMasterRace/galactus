@@ -16,6 +16,7 @@ from galactus.types import Source
 
 
 def main() -> None:
+    """Measure the bounded reference pipeline and verify output counts."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--documents", type=int, default=50_000)
     parser.add_argument("--output", type=Path, default=Path("evidence/scale.json"))
@@ -62,9 +63,13 @@ def main() -> None:
                 raise RuntimeError("analytical summary disagrees with persisted output")
             stages = [
                 json.loads(str(row[0]))
-                for row in service._store.query("SELECT stats FROM stages ORDER BY ordinal")
+                for row in service._store.query(
+                    "SELECT stats FROM stages ORDER BY ordinal"
+                )
             ]
-            samples = service._store.query("SELECT count(*),max(peak_rss_bytes) FROM metrics")[0]
+            samples = service._store.query(
+                "SELECT count(*),max(peak_rss_bytes) FROM metrics"
+            )[0]
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(
                 json.dumps(
@@ -88,8 +93,10 @@ def main() -> None:
                 )
                 + "\n"
             )
-            logging.info(
-                "Verified %s input documents, %s output documents", args.documents, result.count
+            logging.getLogger(__name__).info(
+                "Verified %s input documents, %s output documents",
+                args.documents,
+                result.count,
             )
 
 

@@ -30,12 +30,16 @@ def main() -> None:
             "stages": stages,
             "sequence": sequence,
             "graph": api.get(f"/v0/artifacts/{artifact_id}/graph").json(),
-            "lineage": api.get(f"/v0/artifacts/{artifact_id}/documents/{doc_id}").json(),
+            "lineage": api.get(
+                f"/v0/artifacts/{artifact_id}/documents/{doc_id}"
+            ).json(),
             "table": api.get(f"/v0/artifacts/{artifact_id}/rows?limit=10").json(),
             "benchmarks": api.get("/v0/benchmarks").json(),
         }
         for name, value in fixtures.items():
-            (destination / f"{name}.json").write_text(json.dumps(value, indent=2) + "\n")
+            (destination / f"{name}.json").write_text(
+                json.dumps(value, indent=2) + "\n"
+            )
         with (destination / "events.jsonl").open("w") as output:
             for seq, payload, created in service._store.query(
                 "SELECT seq,payload,created FROM events ORDER BY seq"
