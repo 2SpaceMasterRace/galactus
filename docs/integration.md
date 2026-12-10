@@ -6,13 +6,13 @@ Use RFC 0001 and RFC 0002 as the reviewable integration proposals.
 
 ## Run and upgrade
 
-Keep the previous extracted folder as a backup. Extract the new archive into its
-own folder; do not overwrite a running environment. From its `galactus` directory:
+From the shared repository root, install the locked dependencies without building
+the unfinished native backend:
 
 ```sh
-uv sync --all-extras
-PYTHONPATH=python uv run python examples/demo.py
-PYTHONPATH=python uv run python -m galactus.cli serve --root .demo
+uv sync --locked --all-extras --no-install-project
+PYTHONPATH=python uv run --no-sync python examples/demo.py
+PYTHONPATH=python uv run --no-sync python -m galactus.cli serve --root .demo
 ```
 
 Open `http://127.0.0.1:8000/`. Without a frontend build this redirects to `/docs`.
@@ -26,7 +26,7 @@ Do not run two processes against the same store.
 Once the TypeScript teammate provides a compiled directory containing index.html:
 
 ```sh
-PYTHONPATH=python uv run python -m galactus.cli serve --root .demo --web-dir ../web/dist --open-browser
+PYTHONPATH=python uv run --no-sync python -m galactus.cli serve --root .demo --web-dir web/dist --open-browser
 ```
 
 Routes such as `/lineage` return the built app. Missing assets and `/v0` routes
@@ -95,28 +95,30 @@ values or utilization estimates are invented for periods without measurements.
 ## Rust handoff
 
 The supplied ABI is still a proposal, not the Rust team's actual API. Integrating
-requires their Cargo workspace and exported module. Required exports in `_core.pyi`:
+uses the existing `crates/galactus-py` workspace member. The current extension
+entry point is a scaffold; required exports in `_core.pyi` are:
 `ABI_VERSION="1"`, `exact`, `deduplicate`, `train`, `encode`, and `pack`. They accept
 the domain types and deterministic parameter semantics documented in RFC 0001.
 A missing function or wrong ABI now fails before creating a store. Errors from
 native computation are chained through StageError at the executor boundary.
 Reference mode is always explicit. No Python function is labelled a native fast path.
 
-After reconciling the real signatures, set the correct maturin manifest path,
-restore package installation, and run `tests/integration/test_native.py` with the
-compiled module. Verify Arrow ownership, GIL release and exception/lifetime behavior
+The Maturin manifest already points to `crates/galactus-py/Cargo.toml`. After
+reconciling and implementing the real signatures, build/install the wheel and run
+`tests/integration/test_native.py` with the compiled module. Verify Arrow ownership, GIL release and exception/lifetime behavior
 against that implementation. Those properties cannot be verified from stubs.
-Do not simply enable `tool.uv.package` while Cargo.toml is absent.
+The `_backend.py` adapter performs native loading and ABI validation. A successful
+wheel import alone does not verify these operations.
 
 ## Verification on your machine
 
 ```sh
-uv run pytest --cov=galactus
-uv run ruff check .
-uv run ty check
-PYTHONPATH=python uv run python scripts/export_schemas.py --check
-PYTHONPATH=python uv run python scripts/smoke_server.py
-PYTHONPATH=python uv run python scripts/verify_scale.py --documents 50000
+uv run --no-sync pytest --cov=galactus
+uv run --no-sync ruff check .
+uv run --no-sync ty check
+PYTHONPATH=python uv run --no-sync python scripts/export_schemas.py --check
+PYTHONPATH=python uv run --no-sync python scripts/smoke_server.py
+PYTHONPATH=python uv run --no-sync python scripts/verify_scale.py --documents 50000
 ```
 
 The smoke check opens port 8765, checks actual HTTP/SSE/Perspective, then closes the
@@ -126,7 +128,7 @@ a generated corpus. It does not claim web-scale or native performance.
 For a local Redis installation:
 
 ```sh
-PYTHONPATH=python uv run python scripts/check_redis.py --redis-server redis-server
+PYTHONPATH=python uv run --no-sync python scripts/check_redis.py --redis-server redis-server
 ```
 
 The script starts a temporary loopback server, runs the real integration test and

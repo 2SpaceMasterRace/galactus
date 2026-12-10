@@ -17,6 +17,10 @@ api
 rfcs/0001-contracts
 rfcs/0002-analytics-integration
 implementation-report
+ci/ci
+ci/python/python
+ci/rust/rust
+ci/typescript/typescript
 ```
 
 An executable, empty-input example:
@@ -26,3 +30,6 @@ from galactus._reference.bpe import ByteBPE
 
 assert ByteBPE().decode(ByteBPE().encode("")) == ""
 ```
+
+CI diagram sources: {download}`Python <ci/python/diagram.md>`,
+{download}`Rust <ci/rust/diagram.md>`, {download}`TypeScript <ci/typescript/diagram.md>`.

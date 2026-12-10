@@ -1,7 +1,9 @@
 """Sphinx configuration; no network is required for the documentation build."""
 
+from galactus import __version__
+
 project = "Galactus"
-release = "0.1.0a1"
+release = __version__
 extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
@@ -10,7 +12,10 @@ extensions = [
     "sphinx.ext.intersphinx",
 ]
 html_theme = "furo"
-exclude_patterns = ["_build"]
+# Standalone CI diagram sources are linked as downloads from the index.
+exclude_patterns = ["_build", "ci/*/diagram.md"]
 autodoc_typehints = "description"
 autodoc_member_order = "bysource"
 nitpicky = False
+
+myst_heading_anchors = 3
