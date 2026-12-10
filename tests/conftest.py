@@ -4,7 +4,9 @@ import pytest
 from galactus.client import ServiceClient
 from hypothesis import settings
 
-settings.register_profile("reproducible", max_examples=40, derandomize=True, deadline=None)
+settings.register_profile(
+    "reproducible", max_examples=40, derandomize=True, deadline=None
+)
 settings.load_profile("reproducible")
 
 

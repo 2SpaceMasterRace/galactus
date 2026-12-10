@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 from galactus.client import ServiceClient
-from galactus.errors import ArtifactNotFound, ConfigError, IntegrationUnavailable, StageError
+from galactus.errors import (
+    ArtifactNotFound,
+    ConfigError,
+    IntegrationUnavailable,
+    StageError,
+)
 from galactus.executor import gather
 from galactus.lineage import LineageClient
 from galactus.ops import WordCount
@@ -96,12 +101,28 @@ def test_duplicate_ids_failure_is_recorded(service, tmp_path):
     path = tmp_path / "bad.jsonl"
     path.write_text('{"id":"x","text":"one"}\n{"id":"x","text":"two"}\n')
     with pytest.raises(StageError, match="duplicate ID"), service.run() as data:
-        data.ingest(Source(path=str(path)))  # even unobserved future failures must fail the run
+        data.ingest(
+            Source(path=str(path))
+        )  # even unobserved future failures must fail the run
     assert service._store.query("SELECT status FROM runs")[0][0] == "failed"
     assert not list(service._store.artifacts.iterdir())
 
 
-@pytest.mark.parametrize("contents", [b"not json", b'{"text": 123}\n', b"\xff\xfe"])
+@pytest.mark.parametrize(
+    "contents",
+    [
+        b"not json",
+        b'{"text": 123}\n',
+        b"\xff\xfe",
+        b"[]",
+        b"{}",
+        b'{"text":"x","unknown":true}',
+        b'{"text":"x","id":7}',
+        b'{"text":"x","url":false}',
+        b'{"text":"x","metadata":null}',
+        b'{"text":"x","metadata":{"k":7}}',
+    ],
+)
 def test_malformed_inputs(service, tmp_path, contents):
     path = tmp_path / "bad"
     path.write_bytes(contents)
@@ -178,7 +199,9 @@ def test_streaming_arrow_batches(service, tmp_path):
     path = tmp_path / "many.jsonl"
     with path.open("w") as stream:
         for i in range(1000):
-            stream.write(json.dumps({"id": str(i), "text": "streaming data " * 20}) + "\n")
+            stream.write(
+                json.dumps({"id": str(i), "text": "streaming data " * 20}) + "\n"
+            )
     with service.run() as data:
         result = data.ingest(Source(path=str(path))).result()
     assert result.count == sum(1 for _ in service.documents(result)) == 1000

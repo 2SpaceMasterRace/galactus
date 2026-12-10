@@ -72,8 +72,12 @@ def test_pack_preserves_all_tokens_and_offsets(values, length, eos):
         )
         for i, v in enumerate(values)
     )
-    packed = tuple(pack(documents, PackParams(sequence_length=length, add_eos=eos), "artifact"))
-    expected = [token for d in documents for token in d.tokens + ((257,) if eos else ())]
+    packed = tuple(
+        pack(documents, PackParams(sequence_length=length, add_eos=eos), "artifact")
+    )
+    expected = [
+        token for d in documents for token in d.tokens + ((257,) if eos else ())
+    ]
     actual = [token for seq in packed for token in seq.tokens[: seq.valid_tokens]]
     assert actual == expected
     for seq in packed:
@@ -96,15 +100,22 @@ def test_algorithms_edges():
     assert len(signature(frozenset(), MinHashParams())) == 64
     decisions = list(
         deduplicate(
-            (doc("a b c", 0), doc("a b c", 1), doc("x y z", 2)), MinHashParams(shingle_size=1)
+            (doc("a b c", 0), doc("a b c", 1), doc("x y z", 2)),
+            MinHashParams(shingle_size=1),
         )
     )
     assert [type(d) for _, d in decisions] == [Kept, Dropped, Kept]
     assert decisions[1][1].cluster == "0"
     d = Document(
-        id=DocId("d"), text="", source="s", tokens=(1, 2, 3), byte_offsets=((0, 1), (1, 2), (2, 3))
+        id=DocId("d"),
+        text="",
+        source="s",
+        tokens=(1, 2, 3),
+        byte_offsets=((0, 1), (1, 2), (2, 3)),
     )
-    assert list(pack((d,), PackParams(sequence_length=5, drop_remainder=True), "a")) == []
+    assert (
+        list(pack((d,), PackParams(sequence_length=5, drop_remainder=True), "a")) == []
+    )
     assert WordCount()(doc("")) == AlphaRatio()(doc("")) == 0
 
 
@@ -129,11 +140,15 @@ def test_merge_exhaustive_against_string_replacement():
         lambda: PackParams(sequence_length=0),
         lambda: ByteBPE(merges=((999, 1),)),
         lambda: ByteBPE().decode((-1,)),
-        lambda: Segment(doc_id=DocId("x"), start=1, end=0, doc_token_start=0, doc_token_end=1),
+        lambda: Segment(
+            doc_id=DocId("x"), start=1, end=0, doc_token_start=0, doc_token_end=1
+        ),
         lambda: StageStats(processed=1),
         lambda: StageStats(kept=-1),
         lambda: Document(id=DocId(""), text="", source=""),
-        lambda: Document(id=DocId("x"), text="", source="", scores=frozendict(x=float("nan"))),
+        lambda: Document(
+            id=DocId("x"), text="", source="", scores=frozendict(x=float("nan"))
+        ),
         lambda: canonical(float("inf")),
     ],
 )
@@ -144,7 +159,15 @@ def test_invalid_domain_values(factory):
 
 @pytest.mark.parametrize(
     "expression",
-    ["__import__('os')", "x.__class__", "x[0]", "x + 1", "x > 'oops'", "x >", "x" * 5000],
+    [
+        "__import__('os')",
+        "x.__class__",
+        "x[0]",
+        "x + 1",
+        "x > 'oops'",
+        "x >",
+        "x" * 5000,
+    ],
 )
 def test_filter_rejects_unsafe_input(expression):
     with pytest.raises(ConfigError):
@@ -176,23 +199,35 @@ def test_scorer_entrypoint(monkeypatch):
     monkeypatch.setattr(
         "galactus.ops.entry_points",
         lambda **_: (
-            EntryPoint(name="words", value="galactus.ops:WordCount", group="galactus.scorers"),
+            EntryPoint(
+                name="words", value="galactus.ops:WordCount", group="galactus.scorers"
+            ),
         ),
     )
     assert load_scorer("words")(doc("one two")) == 2
 
 
 def test_canonical_and_events():
-    assert identity("x", "1", {"a": 1, "b": 2}, ()) == identity("x", "1", {"b": 2, "a": 1}, ())
+    assert identity("x", "1", {"a": 1, "b": 2}, ()) == identity(
+        "x", "1", {"b": 2, "a": 1}, ()
+    )
     assert identity("x", "1", {}, ()) != identity("x", "2", {}, ())
-    assert decode_document(__import__("json").loads(canonical(doc("café")))) == doc("café")
+    assert decode_document(__import__("json").loads(canonical(doc("café")))) == doc(
+        "café"
+    )
     run = RunId("r")
     events = (
         StageStarted(run_id=run, stage="x", artifact_id="a"),
         Progress(run_id=run, stage="x", stats=StageStats()),
         StageFinished(run_id=run, stage="x", artifact_id="a", stats=StageStats()),
         Sample(run_id=run, stage="x", doc_id=DocId("d"), text="", decision=Kept()),
-        Sample(run_id=run, stage="x", doc_id=DocId("d"), text="", decision=Dropped(reason="empty")),
+        Sample(
+            run_id=run,
+            stage="x",
+            doc_id=DocId("d"),
+            text="",
+            decision=Dropped(reason="empty"),
+        ),
         RunFailed(run_id=run, stage="x", message="failed"),
     )
     for event in events:

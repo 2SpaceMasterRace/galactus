@@ -18,7 +18,10 @@ def test_mosaic_json_arrow_and_groups(service, source):
     artifact = ingest(service, source)
     with TestClient(create_app(service)) as client:
         path = f"/v0/artifacts/{artifact.id}"
-        assert client.get(path + "/tables").json()["tables"] == ["documents", "decisions"]
+        assert client.get(path + "/tables").json()["tables"] == [
+            "documents",
+            "decisions",
+        ]
         response = client.post(
             path + "/mosaic",
             json={
@@ -121,7 +124,10 @@ def test_real_perspective_protocol(service, source):
             client.handle_response(socket.receive_bytes())
 
         client = Client(send)
-        assert client.get_hosted_table_names() == ["memory.documents", "memory.decisions"]
+        assert client.get_hosted_table_names() == [
+            "memory.documents",
+            "memory.decisions",
+        ]
         table = client.open_table("memory.documents")
         assert table.size() == 5
         view = table.view(
@@ -132,10 +138,17 @@ def test_real_perspective_protocol(service, source):
         rows = view.to_records(start_row=0, end_row=2)
         assert len(rows) == 2
         assert rows[0]["characters"] >= rows[1]["characters"]
-        assert pa.ipc.open_stream(view.to_arrow(start_row=0, end_row=1)).read_all().num_rows == 1
+        assert (
+            pa.ipc.open_stream(view.to_arrow(start_row=0, end_row=1))
+            .read_all()
+            .num_rows
+            == 1
+        )
         view.delete()
         view = table.view(
-            group_by=["source"], columns=["characters"], aggregates={"characters": "sum"}
+            group_by=["source"],
+            columns=["characters"],
+            aggregates={"characters": "sum"},
         )
         assert view.num_rows() >= 1
         view.delete()
@@ -161,7 +174,9 @@ def test_web_build_and_origin(service, tmp_path):
         )
         with (
             pytest.raises(WebSocketDisconnect),
-            client.websocket_connect("/v0/tables", headers={"Origin": "https://attacker.example"}),
+            client.websocket_connect(
+                "/v0/tables", headers={"Origin": "https://attacker.example"}
+            ),
         ):
             pass
     with pytest.raises(Exception, match=r"index\.html"):
@@ -178,6 +193,9 @@ def test_measured_metrics(service, source):
         assert metrics[0]["cpu_percent"] is None
         assert metrics[-1]["cpu_percent"] >= 0
         assert metrics[-1]["cpu_seconds"] >= metrics[0]["cpu_seconds"]
-        assert client.get(f"/v0/runs/{run_id}/metrics?limit=1&offset=1").json() == metrics[1:2]
+        assert (
+            client.get(f"/v0/runs/{run_id}/metrics?limit=1&offset=1").json()
+            == metrics[1:2]
+        )
         assert client.get("/v0/runs/missing/metrics").status_code == 404
         assert artifact.count == 5

@@ -17,7 +17,9 @@ def test_real_redis_stream_replay():
             yield configured
         else:
             if os.environ.get("GALACTUS_TEST_CONTAINERS") != "1":
-                pytest.skip("set GALACTUS_REDIS_URL or GALACTUS_TEST_CONTAINERS=1 for real Redis")
+                pytest.skip(
+                    "set GALACTUS_REDIS_URL or GALACTUS_TEST_CONTAINERS=1 for real Redis"
+                )
             from testcontainers.redis import RedisContainer
 
             with RedisContainer("redis:7.4.2-alpine") as container:
@@ -28,7 +30,10 @@ def test_real_redis_stream_replay():
         import uuid
 
         stream = "galactus-test-" + uuid.uuid4().hex
-        with RedisBus(url, stream=stream) as producer, RedisBus(url, stream=stream) as consumer:
+        with (
+            RedisBus(url, stream=stream) as producer,
+            RedisBus(url, stream=stream) as consumer,
+        ):
             assert consumer.recv_timeout(0) is None
             producer.send(event)
             assert consumer.recv_timeout(1) == event

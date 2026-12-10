@@ -20,9 +20,14 @@ def test_api_and_sse_replay(service, source):
         seq = client.get(f"/v0/artifacts/{result.id}/sequences/0").json()
         doc_id = seq["segments"][0]["doc_id"]
         assert client.get(f"/v0/artifacts/{result.id}/documents/{doc_id}").json()
-        assert client.get(f"/v0/artifacts/{result.id}/documents/{doc_id}/references").json()
+        assert client.get(
+            f"/v0/artifacts/{result.id}/documents/{doc_id}/references"
+        ).json()
         assert client.get(f"/v0/artifacts/{result.id}/runs").json() == [run_id]
-        assert client.get(f"/v0/artifacts/{result.id}/rows?limit=1").json()["next_offset"] == 1
+        assert (
+            client.get(f"/v0/artifacts/{result.id}/rows?limit=1").json()["next_offset"]
+            == 1
+        )
         assert client.get("/v0/benchmarks").json() == []
         response = client.get("/v0/events?follow=false")
         lines = response.text.splitlines()
@@ -31,20 +36,24 @@ def test_api_and_sse_replay(service, source):
         payloads = [json.loads(line[6:]) for line in lines if line.startswith("data: ")]
         assert payloads[0]["event"]["tag"] == "StageStarted"
         after = ids[len(ids) // 2]
-        replay = client.get("/v0/events?follow=false", headers={"Last-Event-ID": str(after)}).text
-        assert [int(line[4:]) for line in replay.splitlines() if line.startswith("id: ")] == [
-            i for i in ids if i > after
-        ]
+        replay = client.get(
+            "/v0/events?follow=false", headers={"Last-Event-ID": str(after)}
+        ).text
+        assert [
+            int(line[4:]) for line in replay.splitlines() if line.startswith("id: ")
+        ] == [i for i in ids if i > after]
         assert (
-            client.get("/v0/events?follow=false", headers={"Last-Event-ID": "bad"}).status_code
+            client.get(
+                "/v0/events?follow=false", headers={"Last-Event-ID": "bad"}
+            ).status_code
             == 400
         )
         assert client.get("/v0/runs/missing").status_code == 404
         assert client.get("/v0/runs?limit=99999").status_code == 422
         assert (
-            client.get("/v0/compare", params=[("run_ids", run_id), ("run_ids", run_id)]).json()[
-                "config_diff"
-            ]
+            client.get(
+                "/v0/compare", params=[("run_ids", run_id), ("run_ids", run_id)]
+            ).json()["config_diff"]
             == {}
         )
         with client.websocket_connect("/v0/tables") as socket:
@@ -58,7 +67,10 @@ def test_api_and_sse_replay(service, source):
 def test_schema_drift(service):
     from pathlib import Path
 
-    assert json.loads(Path("schemas/openapi.json").read_text()) == create_app(service).openapi()
+    assert (
+        json.loads(Path("schemas/openapi.json").read_text())
+        == create_app(service).openapi()
+    )
 
 
 def test_cluster_query(service, source):

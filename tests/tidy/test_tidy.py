@@ -12,9 +12,12 @@ def test_version_and_changelog():
     metadata = tomllib.loads(Path("pyproject.toml").read_text())
     assert metadata["project"]["version"] == __version__
     assert __version__ in Path("CHANGELOG.md").read_text()
-    cargo = Path("../Cargo.toml")
+    cargo = Path("Cargo.toml")
     if cargo.exists():
-        assert tomllib.loads(cargo.read_text())["package"]["version"] == __version__
+        assert (
+            tomllib.loads(cargo.read_text())["workspace"]["package"]["version"]
+            == __version__
+        )
 
 
 def test_explicit_public_exports_and_docstrings():
@@ -29,11 +32,12 @@ def test_explicit_public_exports_and_docstrings():
         public = [
             node
             for node in tree.body
-            if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_")
+            if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+            and not node.name.startswith("_")
         ]
-        module_name = ".".join(path.relative_to("python").with_suffix("").parts).removesuffix(
-            ".__init__"
-        )
+        module_name = ".".join(
+            path.relative_to("python").with_suffix("").parts
+        ).removesuffix(".__init__")
         module = importlib.import_module(module_name)
         for node in public:
             assert node.name in module.__all__, (path, node.name)

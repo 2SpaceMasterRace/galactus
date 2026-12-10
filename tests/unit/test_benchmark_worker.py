@@ -35,11 +35,16 @@ def test_worker_rejects_out_of_domain_data(tmp_path):
 
 def test_worker_checks_actual_outputs_and_empty_input(tmp_path):
     path = tmp_path / "input.jsonl"
-    path.write_text("".join(json.dumps({"text": text}) + "\n" for text in ["", "a", "0"]))
+    path.write_text(
+        "".join(json.dumps({"text": text}) + "\n" for text in ["", "a", "0"])
+    )
     result = run_worker(path)
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout)
-    assert report["output_sha256"] == hashlib.sha256(bytes([False, True, True])).hexdigest()
+    assert (
+        report["output_sha256"]
+        == hashlib.sha256(bytes([False, True, True])).hexdigest()
+    )
     assert report["correctness"] == "exact verified"
     assert report["output_documents"] == 2
     assert report["decisions_checked_per_repeat"] == 3

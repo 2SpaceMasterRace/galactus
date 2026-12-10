@@ -14,7 +14,9 @@ def test_fifo_timeout_and_threads():
     bus = InProcessBus(capacity=2)
     stream = EventStream(bus)
     assert stream.recv_timeout(0) is None
-    events = tuple(RunFailed(run_id=RunId("r"), stage="s", message=str(i)) for i in range(20))
+    events = tuple(
+        RunFailed(run_id=RunId("r"), stage="s", message=str(i)) for i in range(20)
+    )
     worker = Thread(target=lambda: [stream.send(event) for event in events])
     worker.start()
     assert tuple(stream.recv() for _ in events) == events
@@ -60,10 +62,15 @@ def test_cli_commands(tmp_path, source):
     identifier = json.loads(result.output)["artifact_id"]
     assert runner.invoke(app, ["inspect", identifier, "--root", root]).exit_code == 0
     assert runner.invoke(app, ["inspect", "bad", "--root", root]).exit_code == 1
-    assert runner.invoke(app, ["lineage", identifier, "missing", "--root", root]).exit_code == 0
+    assert (
+        runner.invoke(app, ["lineage", identifier, "missing", "--root", root]).exit_code
+        == 0
+    )
     assert runner.invoke(app, ["run", str(recipe), "--root", root]).exit_code == 1
     assert (
-        runner.invoke(app, ["benchmark", source.path, "--root", root, "--repeats", "2"]).exit_code
+        runner.invoke(
+            app, ["benchmark", source.path, "--root", root, "--repeats", "2"]
+        ).exit_code
         == 0
     )
     assert runner.invoke(app, ["serve", "--port", "-1", "--root", root]).exit_code != 0
