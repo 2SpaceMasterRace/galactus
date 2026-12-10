@@ -1,0 +1,7 @@
+{"id":"a","text":"Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.","url":"https://example.org/arrow"}
+{"id":"b","text":"Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.","url":"https://example.org/mirror"}
+{"id":"c","text":"Reliable training data requires reproducible filtering and careful evaluation. Every decision should remain available for later inspection.","url":"https://example.org/quality"}
+{"id":"d","text":"ગુજરાતી ભાષા અને Unicode text remain intact. Byte tokenization preserves multilingual text without introducing unknown symbols.","url":"https://example.org/unicode"}
+{"id":"e","text":"The hidden benchmark answer is forty two and this sentence must be removed.","url":"https://example.org/leak"}
+{"id":"f","text":""}
+{"id":"g","text":"12345 $$$ !!!"}

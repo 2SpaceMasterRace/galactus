@@ -1,0 +1,92 @@
+Using CPython 3.11.18
+warning: The requested interpreter resolved to Python 3.11.18, which is incompatible with the project's Python requirement: `>=3.15` (from `project.requires-python`)
+Creating virtual environment at: .bench-envs/dolma
+Activate with: source .bench-envs/dolma/bin/activate
+Using Python 3.11.18 environment at: .bench-envs/dolma
+WARN Fixing invalid version specifier by removing star after comparison operator other than equal and not equal (before: `>=3.5.*`; after: `>=3.5`)
+WARN Fixing invalid version specifier by removing star after comparison operator other than equal and not equal (before: `>=3.5.*`; after: `>=3.5`)
+WARN Fixing invalid version specifier by removing star after comparison operator other than equal and not equal (before: `>=3.6.*`; after: `>=3.6`)
+Resolved 60 packages in 17.82s
+Downloading blingfire (40.1MiB)
+Downloading numpy (17.4MiB)
+Downloading pygments (1.2MiB)
+Downloading tokenizers (3.4MiB)
+Downloading botocore (10.6MiB)
+Downloading nltk (1.6MiB)
+Downloading fasttext-wheel (4.2MiB)
+Downloading uniseg (7.8MiB)
+Downloading dolma (8.1MiB)
+ Downloaded botocore
+ Downloaded uniseg
+ Downloaded numpy
+ Downloaded tokenizers
+ Downloaded nltk
+ Downloaded pygments
+ Downloaded fasttext-wheel
+ Downloaded dolma
+ Downloaded blingfire
+Prepared 38 packages in 2.58s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 60 packages in 1.33s
+ + aiobotocore==2.5.4
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aioitertools==0.13.0
+ + aiosignal==1.4.0
+ + anyascii==0.3.3
+ + attrs==26.1.0
+ + blingfire==0.1.8
+ + boto3==1.28.17
+ + botocore==1.31.17
+ + certifi==2026.11.20
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + cloudpickle==3.1.3
+ + defusedxml==0.7.1
+ + dolma==1.2.1
+ + fasttext-wheel==0.9.2
+ + filelock==4.3.3
+ + frozenlist==1.8.0
+ + fsspec==2023.6.0
+ + hf-xet==1.8.0
+ + huggingface-hub==0.36.2
+ + idna==3.21
+ + jmespath==1.1.0
+ + joblib==1.6.0
+ + jq==1.13.0
+ + jsonpath-ng==1.17.0
+ + markdown-it-py==4.3.0
+ + mdurl==0.1.2
+ + msgspec==0.23.0
+ + multidict==7.2.1
+ + necessary==0.4.3
+ + nltk==3.10.4
+ + numpy==1.26.4
+ + omegaconf==2.4.0
+ + packaging==26.4
+ + platformdirs==4.14.9
+ + propcache==0.5.4
+ + pybind11==3.1.0
+ + pygments==2.21.0
+ + python-dateutil==2.9.0.post0
+ + python-dotenv==1.2.4
+ + pyyaml==6.0.4
+ + regex==2026.12.6
+ + requests==2.34.2
+ + requirements-parser==0.13.1
+ + rich==15.0.0
+ + s3fs==2023.6.0
+ + s3transfer==0.6.2
+ + setuptools==84.2.1
+ + six==1.17.0
+ + smart-open==10.0.3
+ + tokenizers==0.19.1
+ + tqdm==4.70.1
+ + typing-extensions==4.16.0
+ + uniseg==0.10.1
+ + urllib3==1.26.20
+ + wrapt==1.17.3
+ + yarl==1.25.1
+ + zstandard==0.26.0

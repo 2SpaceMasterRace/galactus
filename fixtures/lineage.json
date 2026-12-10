@@ -1,0 +1,785 @@
+[
+  {
+    "artifact_id": "9f6680904fdc8a13b91ca8b2bbe4da6d4f5576d356127f3b21522ed305be2a85",
+    "decision": {
+      "cluster": null,
+      "reason": "accepted",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {},
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "ingest"
+  },
+  {
+    "artifact_id": "bcc44efbb7f74613f4e1fd175a9448c4475adfbea6b7c800610d214d9ad83aa9",
+    "decision": {
+      "cluster": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "reason": "accepted",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {},
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "exact_dedup"
+  },
+  {
+    "artifact_id": "b21e3af425b7b7cfa367e4bdd9dccb05a36780af5e38bb24aa7bb592f9c62b05",
+    "decision": {
+      "cluster": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "reason": "accepted",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {},
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "dedup"
+  },
+  {
+    "artifact_id": "8c105bac487711cba97f6269a01f3293de020bbf9598f28f03b6b1a5eff00fbd",
+    "decision": {
+      "cluster": null,
+      "reason": "scored",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {
+        "alpha": 0.9855072463768116,
+        "words": 21.0
+      },
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "score"
+  },
+  {
+    "artifact_id": "744b24b8c1a8623cb73489adf8f512f82510c135a6e8187bbb6f197801babc79",
+    "decision": {
+      "cluster": null,
+      "reason": "accepted",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {
+        "alpha": 0.9855072463768116,
+        "words": 21.0
+      },
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "select"
+  },
+  {
+    "artifact_id": "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d",
+    "decision": {
+      "cluster": null,
+      "reason": "accepted",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {},
+      "original_id": "a",
+      "scores": {
+        "alpha": 0.9855072463768116,
+        "words": 21.0
+      },
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "decontaminate"
+  },
+  {
+    "artifact_id": "5e20f9d965647f61a38308ba3feac687a8b018f7b040fdc8e0f31c6cb007b216",
+    "decision": {
+      "cluster": null,
+      "reason": "mix selected",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {
+        "mix_dataset": "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d",
+        "mix_seed": "0",
+        "mix_weight": "1.0"
+      },
+      "original_id": "a",
+      "scores": {
+        "alpha": 0.9855072463768116,
+        "words": 21.0
+      },
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "mix"
+  },
+  {
+    "artifact_id": "0a5dee458afc06102e9a743d692a3306dca849014de911bfd7bb2d08adf0be68",
+    "decision": {
+      "cluster": null,
+      "reason": "tokenized",
+      "tag": "kept"
+    },
+    "document": {
+      "byte_offsets": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          11,
+          13
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          15,
+          16
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          18,
+          19
+        ],
+        [
+          19,
+          21
+        ],
+        [
+          21,
+          22
+        ],
+        [
+          22,
+          23
+        ],
+        [
+          23,
+          24
+        ],
+        [
+          24,
+          25
+        ],
+        [
+          25,
+          26
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          27,
+          29
+        ],
+        [
+          29,
+          31
+        ],
+        [
+          31,
+          32
+        ],
+        [
+          32,
+          33
+        ],
+        [
+          33,
+          35
+        ],
+        [
+          35,
+          37
+        ],
+        [
+          37,
+          38
+        ],
+        [
+          38,
+          39
+        ],
+        [
+          39,
+          40
+        ],
+        [
+          40,
+          41
+        ],
+        [
+          41,
+          43
+        ],
+        [
+          43,
+          44
+        ],
+        [
+          44,
+          45
+        ],
+        [
+          45,
+          46
+        ],
+        [
+          46,
+          48
+        ],
+        [
+          48,
+          49
+        ],
+        [
+          49,
+          50
+        ],
+        [
+          50,
+          52
+        ],
+        [
+          52,
+          53
+        ],
+        [
+          53,
+          55
+        ],
+        [
+          55,
+          57
+        ],
+        [
+          57,
+          58
+        ],
+        [
+          58,
+          59
+        ],
+        [
+          59,
+          60
+        ],
+        [
+          60,
+          61
+        ],
+        [
+          61,
+          62
+        ],
+        [
+          62,
+          63
+        ],
+        [
+          63,
+          65
+        ],
+        [
+          65,
+          66
+        ],
+        [
+          66,
+          68
+        ],
+        [
+          68,
+          69
+        ],
+        [
+          69,
+          71
+        ],
+        [
+          71,
+          72
+        ],
+        [
+          72,
+          73
+        ],
+        [
+          73,
+          75
+        ],
+        [
+          75,
+          76
+        ],
+        [
+          76,
+          77
+        ],
+        [
+          77,
+          79
+        ],
+        [
+          79,
+          80
+        ],
+        [
+          80,
+          81
+        ],
+        [
+          81,
+          82
+        ],
+        [
+          82,
+          84
+        ],
+        [
+          84,
+          85
+        ],
+        [
+          85,
+          87
+        ],
+        [
+          87,
+          88
+        ],
+        [
+          88,
+          89
+        ],
+        [
+          89,
+          90
+        ],
+        [
+          90,
+          91
+        ],
+        [
+          91,
+          92
+        ],
+        [
+          92,
+          94
+        ],
+        [
+          94,
+          96
+        ],
+        [
+          96,
+          97
+        ],
+        [
+          97,
+          98
+        ],
+        [
+          98,
+          99
+        ],
+        [
+          99,
+          100
+        ],
+        [
+          100,
+          101
+        ],
+        [
+          101,
+          103
+        ],
+        [
+          103,
+          105
+        ],
+        [
+          105,
+          106
+        ],
+        [
+          106,
+          108
+        ],
+        [
+          108,
+          109
+        ],
+        [
+          109,
+          111
+        ],
+        [
+          111,
+          112
+        ],
+        [
+          112,
+          114
+        ],
+        [
+          114,
+          115
+        ],
+        [
+          115,
+          117
+        ],
+        [
+          117,
+          118
+        ],
+        [
+          118,
+          119
+        ],
+        [
+          119,
+          121
+        ],
+        [
+          121,
+          122
+        ],
+        [
+          122,
+          124
+        ],
+        [
+          124,
+          125
+        ],
+        [
+          125,
+          126
+        ],
+        [
+          126,
+          127
+        ],
+        [
+          127,
+          128
+        ],
+        [
+          128,
+          130
+        ],
+        [
+          130,
+          131
+        ],
+        [
+          131,
+          132
+        ],
+        [
+          132,
+          133
+        ],
+        [
+          133,
+          134
+        ],
+        [
+          134,
+          135
+        ],
+        [
+          135,
+          137
+        ],
+        [
+          137,
+          139
+        ],
+        [
+          139,
+          141
+        ],
+        [
+          141,
+          143
+        ],
+        [
+          143,
+          144
+        ],
+        [
+          144,
+          145
+        ],
+        [
+          145,
+          147
+        ],
+        [
+          147,
+          148
+        ],
+        [
+          148,
+          150
+        ],
+        [
+          150,
+          151
+        ],
+        [
+          151,
+          153
+        ],
+        [
+          153,
+          155
+        ],
+        [
+          155,
+          156
+        ],
+        [
+          156,
+          157
+        ],
+        [
+          157,
+          158
+        ]
+      ],
+      "id": "2cb36d412d539026741569fedaa86185326eeb016c8401183150696624d5c530",
+      "metadata": {
+        "mix_dataset": "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d",
+        "mix_seed": "0",
+        "mix_weight": "1.0"
+      },
+      "original_id": "a",
+      "scores": {
+        "alpha": 0.9855072463768116,
+        "words": 21.0
+      },
+      "source": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl",
+      "source_offset": 0,
+      "text": "Arrow stores columns together so analytical queries can skip unrelated fields. Deterministic data pipelines preserve every source document and its provenance.",
+      "tokens": [
+        65,
+        114,
+        270,
+        119,
+        264,
+        116,
+        111,
+        260,
+        263,
+        99,
+        111,
+        108,
+        117,
+        109,
+        110,
+        263,
+        116,
+        111,
+        103,
+        101,
+        116,
+        104,
+        261,
+        264,
+        111,
+        32,
+        266,
+        267,
+        121,
+        116,
+        105,
+        99,
+        267,
+        32,
+        113,
+        117,
+        261,
+        105,
+        101,
+        263,
+        99,
+        266,
+        264,
+        107,
+        105,
+        112,
+        32,
+        117,
+        110,
+        260,
+        108,
+        265,
+        101,
+        268,
+        102,
+        105,
+        278,
+        100,
+        115,
+        275,
+        68,
+        101,
+        116,
+        261,
+        109,
+        258,
+        105,
+        115,
+        116,
+        105,
+        99,
+        274,
+        265,
+        97,
+        32,
+        112,
+        105,
+        112,
+        278,
+        258,
+        101,
+        263,
+        112,
+        260,
+        115,
+        261,
+        118,
+        262,
+        101,
+        118,
+        261,
+        121,
+        264,
+        111,
+        117,
+        114,
+        99,
+        262,
+        100,
+        111,
+        99,
+        117,
+        109,
+        279,
+        271,
+        266,
+        268,
+        105,
+        116,
+        263,
+        112,
+        270,
+        118,
+        279,
+        266,
+        99,
+        101,
+        46
+      ],
+      "url": "https://example.org/arrow"
+    },
+    "operation": "tokenize"
+  }
+]

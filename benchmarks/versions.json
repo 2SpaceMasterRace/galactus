@@ -1,0 +1,7 @@
+{
+  "datatrove": "datatrove==0.10.1",
+  "dolma": "dolma==1.2.1",
+  "data-juicer": "py-data-juicer==1.6.3",
+  "nemo-curator": "nemo-curator==1.4.0",
+  "status": "All four adapters executed and correctness-verified in isolated Python 3.11 environments. Full dependency snapshots and local isolation limitations are recorded in results/validation. Docker image validation remains outstanding."
+}

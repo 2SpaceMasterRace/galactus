@@ -1,0 +1,1 @@
+{"source":"examples/demo.jsonl","name":"reproducible-demo","benchmark_paths":["examples/benchmark.txt"],"ngram":5,"vocab_size":280,"sequence_length":32}
