@@ -22,3 +22,20 @@ export const isInstant = (u: unknown): u is Instant => isNatural(u);
 export const isCount = (u: unknown): u is Count => isNatural(u);
 export const isBytes = (u: unknown): u is Bytes => isNatural(u);
 export const isMillis = (u: unknown): u is Millis => isNatural(u);
+
+/** Stable document identifier, for example d-3e81. */
+export type DocId = Brand<string, "DocId">;
+/** Near-duplicate cluster identifier, for example c-20017. */
+export type ClusterId = Brand<string, "ClusterId">;
+/** Number of a packed output shard; starts at 0. */
+export type ShardId = Brand<number, "ShardId">;
+/** Position of a packed sequence inside its shard; starts at 0. */
+export type SequenceIndex = Brand<number, "SequenceIndex">;
+/** A number of tokens, or a token offset inside a sequence. */
+export type Tokens = Brand<number, "Tokens">;
+
+export const isDocId = (u: unknown): u is DocId => isNonEmpty(u);
+export const isClusterId = (u: unknown): u is ClusterId => isNonEmpty(u);
+export const isShardId = (u: unknown): u is ShardId => isNatural(u);
+export const isSequenceIndex = (u: unknown): u is SequenceIndex => isNatural(u);
+export const isTokens = (u: unknown): u is Tokens => isNatural(u);

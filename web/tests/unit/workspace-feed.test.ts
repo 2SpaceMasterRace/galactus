@@ -12,7 +12,7 @@ import { at, bytes, runId, seq } from "./support/arbitraries.ts";
 
 const id = runId("r-001");
 const log: ReadonlyArray<RunEvent> = [
-  { _tag: "RunStarted", seq: seq(1), runId: id, at: at(0), name: "synthetic", stages },
+  { _tag: "RunStarted", seq: seq(1), runId: id, at: at(0), name: "synthetic", stages, config: [] },
   ...[2, 3, 4, 5, 6].map((n): RunEvent => ({
     _tag: "SystemSampled",
     seq: seq(n),

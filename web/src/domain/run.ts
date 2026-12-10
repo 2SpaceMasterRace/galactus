@@ -1,4 +1,5 @@
 import { Match, Predicate } from "effect";
+import type { Config } from "./config.ts";
 import type { ArtifactId, Bytes, Count, Instant, Millis, RunId, Seq } from "./ids.ts";
 import type { RunEvent } from "./run-event.ts";
 import type { Stage } from "./stage.ts";
@@ -46,6 +47,8 @@ type ThroughputPoint = {
 export type Run = {
   readonly id: RunId;
   readonly name: string;
+  /** The recipe the run was started with. */
+  readonly config: Config;
   readonly startedAt: Instant;
   readonly lastEventAt: Instant;
   readonly stages: ReadonlyArray<StageState>;
@@ -155,6 +158,7 @@ const applyToRun = (run: Run, event: Exclude<RunEvent, { _tag: "RunStarted" }>):
 const startRun = (event: Extract<RunEvent, { _tag: "RunStarted" }>): Run => ({
   id: event.runId,
   name: event.name,
+  config: event.config,
   startedAt: event.at,
   lastEventAt: event.at,
   stages: event.stages.map((stage) => ({ _tag: "Pending", stage })),

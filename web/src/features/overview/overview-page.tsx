@@ -17,6 +17,9 @@ import { ColorChip } from "../../ui/color-chip.tsx";
 import { Meter } from "../../ui/meter.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { Panel } from "../../ui/panel.tsx";
+import { visiblePanels } from "../../domain/layout.ts";
+import { overviewLayoutAtom } from "../../state/layout.ts";
+import { PanelAside, ViewBar } from "./layout-controls.tsx";
 
 /** Answers "is my run healthy and where is the data going?" without a click. */
 export function OverviewPage() {
@@ -52,6 +55,15 @@ function RunOverview(props: { readonly run: Run }) {
   const funnel = createMemo(() => funnelOf(props.run));
   const findings = createMemo(() => findingsOf(props.run));
   const slot = () => runColorSlot(runOrder(workspace()), props.run.id);
+  const layout = useAtomValue(() => overviewLayoutAtom);
+  const systemX = createMemo(() => props.run.system.map((point) => point.at / 1000));
+  const cpu = createMemo(() => [props.run.system.map((point) => point.cpuPercent)]);
+  const rss = createMemo(() => [props.run.system.map((point) => point.rss)]);
+  const series = () => [{ label: props.run.id, slot: slot() }];
+  const throughput = createMemo(() => ({
+    x: props.run.throughput.map((point) => point.at / 1000),
+    y: props.run.throughput.map((point) => point.docsPerSecond),
+  }));
 
   return (
     <article class="flex flex-col gap-6">
@@ -75,36 +87,98 @@ function RunOverview(props: { readonly run: Run }) {
         </section>
       </Show>
 
-      <Panel
-        title="Pipeline"
-        aside={<span class="text-xs text-ink-muted">docs kept · docs/s · time</span>}
-      >
-        <table class="w-full border-collapse text-sm">
-          <caption class="sr-only">Documents kept after each stage of {props.run.id}</caption>
-          <tbody>
-            <For each={funnel()} keyed={(row) => row.stage}>
-              {(row) => <FunnelLine row={row()} />}
-            </For>
-          </tbody>
-        </table>
-      </Panel>
+      <ViewBar />
 
-      <SystemPanels run={props.run} slot={slot()} />
-
-      <Panel title="Artifacts">
-        <Show
-          when={props.run.stages.some((s) => Predicate.isTagged(s, "Done"))}
-          fallback={
-            <p class="font-serif text-sm text-ink-muted">
-              Each stage writes an artifact when it finishes; none has finished yet.
-            </p>
+      <div class="grid gap-6 md:grid-cols-3">
+        <For each={visiblePanels(layout())} keyed={(slot) => slot.id}>
+          {(slot) =>
+            Match.value(slot().id).pipe(
+              Match.when("pipeline", () => (
+                <div class="md:col-span-3">
+                  <Panel
+                    title="Pipeline"
+                    aside={<PanelAside slot={slot()} note="docs kept · docs/s · time" />}
+                  >
+                    <table class="w-full border-collapse text-sm">
+                      <caption class="sr-only">
+                        Documents kept after each stage of {props.run.id}
+                      </caption>
+                      <tbody>
+                        <For each={funnel()} keyed={(row) => row.stage}>
+                          {(row) => <FunnelLine row={row()} />}
+                        </For>
+                      </tbody>
+                    </table>
+                  </Panel>
+                </div>
+              )),
+              Match.when("throughput", () => (
+                <Panel
+                  title="Throughput"
+                  aside={<PanelAside slot={slot()} note="docs/s, all stages" />}
+                >
+                  <Show when={throughput().x.length > 1} fallback={<NoSamples />}>
+                    <TimeSeries
+                      title={`Throughput of ${props.run.id}`}
+                      series={series()}
+                      x={throughput().x}
+                      y={[throughput().y]}
+                      format={formatCount}
+                    />
+                  </Show>
+                </Panel>
+              )),
+              Match.when("cpu", () => (
+                <Panel title="CPU" aside={<PanelAside slot={slot()} note="% of one core" />}>
+                  <Show when={systemX().length > 1} fallback={<NoSamples />}>
+                    <TimeSeries
+                      title={`CPU use of ${props.run.id}`}
+                      series={series()}
+                      x={systemX()}
+                      y={cpu()}
+                      format={(v) => `${Math.round(v)}`}
+                    />
+                  </Show>
+                </Panel>
+              )),
+              Match.when("memory", () => (
+                <Panel title="Memory" aside={<PanelAside slot={slot()} note="resident set" />}>
+                  <Show when={systemX().length > 1} fallback={<NoSamples />}>
+                    <TimeSeries
+                      title={`Memory use of ${props.run.id}`}
+                      series={series()}
+                      x={systemX()}
+                      y={rss()}
+                      format={formatBytes}
+                    />
+                  </Show>
+                </Panel>
+              )),
+              Match.when("artifacts", () => (
+                <div class="md:col-span-3">
+                  <Panel title="Artifacts" aside={<PanelAside slot={slot()} note="" />}>
+                    <Show
+                      when={props.run.stages.some((s) => Predicate.isTagged(s, "Done"))}
+                      fallback={
+                        <p class="font-serif text-sm text-ink-muted">
+                          Each stage writes an artifact when it finishes; none has finished yet.
+                        </p>
+                      }
+                    >
+                      <ul class="num flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                        <For each={props.run.stages.flatMap(artifactOf)}>
+                          {(id) => <li>{id}</li>}
+                        </For>
+                      </ul>
+                    </Show>
+                  </Panel>
+                </div>
+              )),
+              Match.exhaustive,
+            )
           }
-        >
-          <ul class="num flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <For each={props.run.stages.flatMap(artifactOf)}>{(id) => <li>{id}</li>}</For>
-          </ul>
-        </Show>
-      </Panel>
+        </For>
+      </div>
     </article>
   );
 }
@@ -184,59 +258,6 @@ function FunnelLine(props: { readonly row: FunnelRow }) {
         }),
       )}
     </tr>
-  );
-}
-
-function SystemPanels(props: { readonly run: Run; readonly slot: number }) {
-  const x = createMemo(() => props.run.system.map((point) => point.at / 1000));
-  const cpu = createMemo(() => [props.run.system.map((point) => point.cpuPercent)]);
-  const rss = createMemo(() => [props.run.system.map((point) => point.rss)]);
-  const series = () => [{ label: props.run.id, slot: props.slot }];
-  const throughput = createMemo(() => ({
-    x: props.run.throughput.map((point) => point.at / 1000),
-    y: props.run.throughput.map((point) => point.docsPerSecond),
-  }));
-  return (
-    <div class="grid gap-6 md:grid-cols-3">
-      <Panel
-        title="Throughput"
-        aside={<span class="text-xs text-ink-muted">docs/s, all stages</span>}
-      >
-        <Show when={throughput().x.length > 1} fallback={<NoSamples />}>
-          <TimeSeries
-            title={`Throughput of ${props.run.id}`}
-            series={series()}
-            x={throughput().x}
-            y={[throughput().y]}
-            format={formatCount}
-          />
-        </Show>
-      </Panel>
-      <Panel title="CPU" aside={<span class="text-xs text-ink-muted">% of one core</span>}>
-        <Show when={x().length > 1} fallback={<NoSamples />}>
-          <TimeSeries
-            title={`CPU use of ${props.run.id}`}
-
-            series={series()}
-            x={x()}
-            y={cpu()}
-            format={(v) => `${Math.round(v)}`}
-          />
-        </Show>
-      </Panel>
-      <Panel title="Memory" aside={<span class="text-xs text-ink-muted">resident set</span>}>
-        <Show when={x().length > 1} fallback={<NoSamples />}>
-          <TimeSeries
-            title={`Memory use of ${props.run.id}`}
-
-            series={series()}
-            x={x()}
-            y={rss()}
-            format={formatBytes}
-          />
-        </Show>
-      </Panel>
-    </div>
   );
 }
 

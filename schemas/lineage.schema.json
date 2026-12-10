@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://galactus.dev/schemas/lineage.schema.json",
+  "title": "PackedSequence",
+  "description": "DRAFT. Response of GET /api/lineage/shards/{shard}/sequences/{index}: one packed training sequence and, for each document segment in it, where the text came from and every decision the pipeline made about it. Written by the web team as a stand-in until the Python PRD publishes the backend contract.",
+  "$defs": {
+    "RunId": { "type": "string", "minLength": 1, "x-galactus-brand": "RunId" },
+    "DocId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable document identifier, for example d-3e81.",
+      "x-galactus-brand": "DocId"
+    },
+    "ClusterId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Near-duplicate cluster identifier, for example c-20017.",
+      "x-galactus-brand": "ClusterId"
+    },
+    "ShardId": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of a packed output shard; starts at 0.",
+      "x-galactus-brand": "ShardId"
+    },
+    "SequenceIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Position of a packed sequence inside its shard; starts at 0.",
+      "x-galactus-brand": "SequenceIndex"
+    },
+    "Tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A number of tokens, or a token offset inside a sequence.",
+      "x-galactus-brand": "Tokens"
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "offset", "url"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Byte offset of the record in path."
+        },
+        "url": { "type": "string" }
+      },
+      "description": "Where the document was read from."
+    },
+    "Dedup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cluster_id", "cluster_size"],
+      "properties": {
+        "cluster_id": { "$ref": "#/$defs/ClusterId" },
+        "cluster_size": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Documents in the cluster; this document is the one kept."
+        }
+      }
+    },
+    "FilterCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value", "threshold", "passed"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "number" },
+        "threshold": { "type": "number" },
+        "passed": { "type": "boolean" }
+      },
+      "description": "One quality filter: the document's score, the recipe's threshold and the outcome."
+    },
+    "Decontam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ngram", "overlaps"],
+      "properties": {
+        "ngram": { "type": "integer", "minimum": 1 },
+        "overlaps": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "n-grams shared with the evaluation sets."
+        }
+      }
+    },
+    "Mix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bucket", "weight"],
+      "properties": {
+        "bucket": { "type": "string", "minLength": 1 },
+        "weight": { "type": "number", "minimum": 0 }
+      }
+    },
+    "Segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "doc_id",
+        "start",
+        "end",
+        "source",
+        "dedup",
+        "filters",
+        "decontam",
+        "mix",
+        "text",
+        "runs"
+      ],
+      "properties": {
+        "doc_id": { "$ref": "#/$defs/DocId" },
+        "start": { "$ref": "#/$defs/Tokens" },
+        "end": {
+          "$ref": "#/$defs/Tokens",
+          "description": "Exclusive: the segment covers tokens start .. end - 1."
+        },
+        "source": { "$ref": "#/$defs/Source" },
+        "dedup": { "$ref": "#/$defs/Dedup" },
+        "filters": { "type": "array", "items": { "$ref": "#/$defs/FilterCheck" } },
+        "decontam": { "$ref": "#/$defs/Decontam" },
+        "mix": { "$ref": "#/$defs/Mix" },
+        "text": {
+          "type": "string",
+          "description": "The text of the tokens in this segment, decoded."
+        },
+        "runs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RunId" },
+          "description": "Runs whose output contains this document (backlinks)."
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "shard", "index", "sequence_count", "length", "segments"],
+  "properties": {
+    "run_id": { "$ref": "#/$defs/RunId" },
+    "shard": { "$ref": "#/$defs/ShardId" },
+    "index": { "$ref": "#/$defs/SequenceIndex" },
+    "sequence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Sequences in this shard, for previous, next and random."
+    },
+    "length": {
+      "$ref": "#/$defs/Tokens",
+      "description": "Token capacity of the sequence; whatever the segments leave is padding."
+    },
+    "segments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Segment" },
+      "description": "In token order, non-overlapping."
+    }
+  }
+}

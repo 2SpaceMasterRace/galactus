@@ -17,22 +17,28 @@ import { ColorChip } from "../../ui/color-chip.tsx";
 import { Meter } from "../../ui/meter.tsx";
 import { Notice } from "../../ui/notice.tsx";
 import { Panel } from "../../ui/panel.tsx";
+import { ConfigDiff } from "./config-diff.tsx";
+import { RecipeHistory } from "./recipe-history.tsx";
 
 /** Two or more runs side by side, each in its run colour on every panel. */
 export function ComparePage() {
   const selected = useAtomValue(() => selectedRunsAtom);
   return (
-    <Show
-      when={selected().length >= 2}
-      fallback={
-        <Notice tone="neutral" title="Select two or more runs to compare">
-          Tick runs in the rail on the left. Each one keeps its colour here, and every panel
-          overlays them: documents kept per stage, throughput, CPU and memory.
-        </Notice>
-      }
-    >
-      <Comparison runs={selected()} />
-    </Show>
+    <div class="flex flex-col gap-8">
+      <Show
+        when={selected().length >= 2}
+        fallback={
+          <Notice tone="neutral" title="Select two or more runs to compare">
+            Tick runs in the rail on the left, or pick a version in the recipe history below. Each
+            run keeps its colour here, and every panel overlays them: the config diff, documents
+            kept per stage, throughput, CPU and memory.
+          </Notice>
+        }
+      >
+        <Comparison runs={selected()} />
+      </Show>
+      <RecipeHistory />
+    </div>
   );
 }
 
@@ -73,12 +79,7 @@ function Comparison(props: { readonly runs: ReadonlyArray<Run> }) {
         </For>
       </header>
 
-      <Panel title="Config diff">
-        <p class="max-w-prose font-serif text-sm text-ink-muted">
-          The keys that differ between these runs' recipes will be listed here. The event stream
-          does not carry recipes; this needs the run detail endpoint of galactus serve.
-        </p>
-      </Panel>
+      <ConfigDiff runs={props.runs} slot={slot} />
 
       <Panel
         title="Docs kept per stage"
@@ -122,7 +123,7 @@ function Comparison(props: { readonly runs: ReadonlyArray<Run> }) {
                             {stage}
                           </th>
                         </Show>
-                        <td class="num py-1 pr-3 text-xs">{run.id}</td>
+                        <td class="num py-1 pr-3 text-xs whitespace-nowrap">{run.id}</td>
                         <KeptCells row={row()} slot={slot(run)} />
                       </tr>
                     );

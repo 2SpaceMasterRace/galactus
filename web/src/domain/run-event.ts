@@ -1,3 +1,4 @@
+import type { Config } from "./config.ts";
 import type { ArtifactId, Bytes, Count, Instant, Millis, RunId, Seq } from "./ids.ts";
 import type { Stage } from "./stage.ts";
 
@@ -14,6 +15,7 @@ export type RunEvent =
       readonly at: Instant;
       readonly name: string;
       readonly stages: ReadonlyArray<Stage>;
+      readonly config: Config;
     }
   | {
       readonly _tag: "StageProgressed";

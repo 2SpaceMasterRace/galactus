@@ -6,11 +6,17 @@ export default defineConfig({
   plugins: [solid(), tailwindcss()],
   fmt: {
     // Generated from ../schemas by tools/gen-schemas.ts; checked by gen:schemas:check instead.
-    ignorePatterns: ["pnpm-lock.yaml", "src/schema/generated/**", "tests/fixtures/**"],
+    // Agent skills are upstream copies pinned by hash (tools/skills.ts); formatting would break the pin.
+    ignorePatterns: [
+      "pnpm-lock.yaml",
+      "src/schema/generated/**",
+      "tests/fixtures/**",
+      ".agents/skills/**",
+    ],
   },
   lint: {
     jsPlugins: ["./tools/oxlint/plugin.ts"],
-    ignorePatterns: ["tools/oxlint/anti-slop/**", "src/schema/generated/**"],
+    ignorePatterns: ["tools/oxlint/anti-slop/**", "src/schema/generated/**", ".agents/skills/**"],
     options: {
       typeAware: false,
       typeCheck: false,

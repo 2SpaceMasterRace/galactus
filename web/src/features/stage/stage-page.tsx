@@ -3,7 +3,7 @@ import { Match } from "effect";
 import { createMemo, For, Show } from "solid-js";
 import { formatCount, formatDuration, formatShare } from "../../domain/format.ts";
 import { runColorSlot } from "../../domain/palette.ts";
-import { formatRoute } from "../../domain/route.ts";
+import { formatRoute, stageOf } from "../../domain/route.ts";
 import { runOrder } from "../../domain/run.ts";
 import type { Run, StageState } from "../../domain/run.ts";
 import { stageNotes } from "../../domain/stage-notes.ts";
@@ -21,7 +21,7 @@ import { Panel } from "../../ui/panel.tsx";
 /** A notebook per stage: what it does, what it did on this run, and how every run compares. */
 export function StagePage() {
   const [route, setRoute] = useAtom(() => routeAtom);
-  const stage = () => route().stage ?? "extract";
+  const stage = () => stageOf(route());
   return (
     <article class="flex flex-col gap-6">
       <nav aria-label="Stages">

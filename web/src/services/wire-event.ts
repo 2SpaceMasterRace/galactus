@@ -15,6 +15,7 @@ const toRunEvent: (event: Event) => RunEvent = Match.type<Event>().pipe(
       at: e.at,
       name: e.name,
       stages: e.stages,
+      config: e.config,
     }),
     stage_progress: (e): RunEvent => ({
       _tag: "StageProgressed",

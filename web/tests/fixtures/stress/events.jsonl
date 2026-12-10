@@ -1,9 +1,9 @@
-{"seq":1,"at":1796115600000,"type":"run_started","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-long"}
-{"seq":2,"at":1796115600000,"type":"run_started","name":"started-and-never-reported","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-empty"}
-{"seq":3,"at":1796115600000,"type":"run_started","name":"<script>alert(1)</script> 数据管道 ✓ ‮right-to-left override","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-text"}
-{"seq":4,"at":1796115600000,"type":"run_started","name":"ten-billion-documents","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-huge"}
-{"seq":5,"at":1796115600000,"type":"run_started","name":"filters-remove-everything","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-zero"}
-{"seq":6,"at":1796115600000,"type":"run_started","name":"two-stage-recipe","stages":["extract","pack"],"run_id":"r-short"}
+{"seq":1,"at":1796115600000,"type":"run_started","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"filters.very_long_setting_name_very_long_setting_name_very_long_setting_name_very_long_setting_name_very_long_setting_name_very_long_setting_name_","value":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"},{"key":"filters.tiny","value":1e-12}],"run_id":"r-long"}
+{"seq":2,"at":1796115600000,"type":"run_started","name":"started-and-never-reported","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[],"run_id":"r-empty"}
+{"seq":3,"at":1796115600000,"type":"run_started","name":"<script>alert(1)</script> 数据管道 ✓ ‮right-to-left override","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"<b>key</b>","value":"<img src=x onerror=alert(1)>"}],"run_id":"r-text"}
+{"seq":4,"at":1796115600000,"type":"run_started","name":"ten-billion-documents","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[],"run_id":"r-huge"}
+{"seq":5,"at":1796115600000,"type":"run_started","name":"filters-remove-everything","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[],"run_id":"r-zero"}
+{"seq":6,"at":1796115600000,"type":"run_started","name":"two-stage-recipe","stages":["extract","pack"],"config":[{"key":"seed","value":true}],"run_id":"r-short"}
 {"seq":7,"at":1796115601000,"type":"run_failed","message":"<b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message <b>not bold</b> and a very long failure message ","run_id":"r-text"}
 {"seq":8,"at":1796115602000,"type":"stage_finished","stage":"extract","docs_in":10000000000,"docs_out":8300000000,"elapsed_ms":36000000,"artifact_id":"extract.ffffffffffffffffffffffffffffffffffffffff","run_id":"r-huge"}
 {"seq":9,"at":1796115602000,"type":"stage_finished","stage":"extract","docs_in":3000,"docs_out":2000,"elapsed_ms":0,"artifact_id":"extract.0000","run_id":"r-zero"}
@@ -16,66 +16,66 @@
 {"seq":16,"at":1796115604000,"type":"run_finished","run_id":"r-short"}
 {"seq":17,"at":1796115605000,"type":"stage_finished","stage":"decontam","docs_in":5717870000,"docs_out":4745832100,"elapsed_ms":36000000,"artifact_id":"decontam.ffffffffffffffffffffffffffffffffffffffff","run_id":"r-huge"}
 {"seq":18,"at":1796115605000,"type":"stage_finished","stage":"decontam","docs_in":0,"docs_out":0,"elapsed_ms":0,"artifact_id":"decontam.0000","run_id":"r-zero"}
-{"seq":19,"at":1796115605000,"type":"run_started","name":"filler run 0","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-00"}
-{"seq":20,"at":1796115605000,"type":"run_started","name":"filler run 1","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-01"}
-{"seq":21,"at":1796115605000,"type":"run_started","name":"filler run 2","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-02"}
-{"seq":22,"at":1796115605000,"type":"run_started","name":"filler run 3","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-03"}
-{"seq":23,"at":1796115605000,"type":"run_started","name":"filler run 4","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-04"}
-{"seq":24,"at":1796115605000,"type":"run_started","name":"filler run 5","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-05"}
-{"seq":25,"at":1796115605000,"type":"run_started","name":"filler run 6","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-06"}
-{"seq":26,"at":1796115605000,"type":"run_started","name":"filler run 7","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-07"}
-{"seq":27,"at":1796115605000,"type":"run_started","name":"filler run 8","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-08"}
-{"seq":28,"at":1796115605000,"type":"run_started","name":"filler run 9","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-09"}
-{"seq":29,"at":1796115605000,"type":"run_started","name":"filler run 10","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-10"}
-{"seq":30,"at":1796115605000,"type":"run_started","name":"filler run 11","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-11"}
-{"seq":31,"at":1796115605000,"type":"run_started","name":"filler run 12","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-12"}
-{"seq":32,"at":1796115605000,"type":"run_started","name":"filler run 13","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-13"}
-{"seq":33,"at":1796115605000,"type":"run_started","name":"filler run 14","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-14"}
-{"seq":34,"at":1796115605000,"type":"run_started","name":"filler run 15","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-15"}
-{"seq":35,"at":1796115605000,"type":"run_started","name":"filler run 16","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-16"}
-{"seq":36,"at":1796115605000,"type":"run_started","name":"filler run 17","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-17"}
-{"seq":37,"at":1796115605000,"type":"run_started","name":"filler run 18","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-18"}
-{"seq":38,"at":1796115605000,"type":"run_started","name":"filler run 19","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-19"}
-{"seq":39,"at":1796115605000,"type":"run_started","name":"filler run 20","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-20"}
-{"seq":40,"at":1796115605000,"type":"run_started","name":"filler run 21","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-21"}
-{"seq":41,"at":1796115605000,"type":"run_started","name":"filler run 22","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-22"}
-{"seq":42,"at":1796115605000,"type":"run_started","name":"filler run 23","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-23"}
-{"seq":43,"at":1796115605000,"type":"run_started","name":"filler run 24","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-24"}
-{"seq":44,"at":1796115605000,"type":"run_started","name":"filler run 25","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-25"}
-{"seq":45,"at":1796115605000,"type":"run_started","name":"filler run 26","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-26"}
-{"seq":46,"at":1796115605000,"type":"run_started","name":"filler run 27","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-27"}
-{"seq":47,"at":1796115605000,"type":"run_started","name":"filler run 28","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-28"}
-{"seq":48,"at":1796115605000,"type":"run_started","name":"filler run 29","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-29"}
-{"seq":49,"at":1796115605000,"type":"run_started","name":"filler run 30","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-30"}
-{"seq":50,"at":1796115605000,"type":"run_started","name":"filler run 31","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-31"}
-{"seq":51,"at":1796115605000,"type":"run_started","name":"filler run 32","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-32"}
-{"seq":52,"at":1796115605000,"type":"run_started","name":"filler run 33","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-33"}
-{"seq":53,"at":1796115605000,"type":"run_started","name":"filler run 34","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-34"}
-{"seq":54,"at":1796115605000,"type":"run_started","name":"filler run 35","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-35"}
-{"seq":55,"at":1796115605000,"type":"run_started","name":"filler run 36","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-36"}
-{"seq":56,"at":1796115605000,"type":"run_started","name":"filler run 37","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-37"}
-{"seq":57,"at":1796115605000,"type":"run_started","name":"filler run 38","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-38"}
-{"seq":58,"at":1796115605000,"type":"run_started","name":"filler run 39","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-39"}
-{"seq":59,"at":1796115605000,"type":"run_started","name":"filler run 40","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-40"}
-{"seq":60,"at":1796115605000,"type":"run_started","name":"filler run 41","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-41"}
-{"seq":61,"at":1796115605000,"type":"run_started","name":"filler run 42","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-42"}
-{"seq":62,"at":1796115605000,"type":"run_started","name":"filler run 43","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-43"}
-{"seq":63,"at":1796115605000,"type":"run_started","name":"filler run 44","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-44"}
-{"seq":64,"at":1796115605000,"type":"run_started","name":"filler run 45","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-45"}
-{"seq":65,"at":1796115605000,"type":"run_started","name":"filler run 46","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-46"}
-{"seq":66,"at":1796115605000,"type":"run_started","name":"filler run 47","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-47"}
-{"seq":67,"at":1796115605000,"type":"run_started","name":"filler run 48","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-48"}
-{"seq":68,"at":1796115605000,"type":"run_started","name":"filler run 49","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-49"}
-{"seq":69,"at":1796115605000,"type":"run_started","name":"filler run 50","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-50"}
-{"seq":70,"at":1796115605000,"type":"run_started","name":"filler run 51","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-51"}
-{"seq":71,"at":1796115605000,"type":"run_started","name":"filler run 52","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-52"}
-{"seq":72,"at":1796115605000,"type":"run_started","name":"filler run 53","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-53"}
-{"seq":73,"at":1796115605000,"type":"run_started","name":"filler run 54","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-54"}
-{"seq":74,"at":1796115605000,"type":"run_started","name":"filler run 55","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-55"}
-{"seq":75,"at":1796115605000,"type":"run_started","name":"filler run 56","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-56"}
-{"seq":76,"at":1796115605000,"type":"run_started","name":"filler run 57","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-57"}
-{"seq":77,"at":1796115605000,"type":"run_started","name":"filler run 58","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-58"}
-{"seq":78,"at":1796115605000,"type":"run_started","name":"filler run 59","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"run_id":"r-many-59"}
+{"seq":19,"at":1796115605000,"type":"run_started","name":"filler run 0","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":0}],"run_id":"r-many-00"}
+{"seq":20,"at":1796115605000,"type":"run_started","name":"filler run 1","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":1}],"run_id":"r-many-01"}
+{"seq":21,"at":1796115605000,"type":"run_started","name":"filler run 2","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":2}],"run_id":"r-many-02"}
+{"seq":22,"at":1796115605000,"type":"run_started","name":"filler run 3","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":3}],"run_id":"r-many-03"}
+{"seq":23,"at":1796115605000,"type":"run_started","name":"filler run 4","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":4}],"run_id":"r-many-04"}
+{"seq":24,"at":1796115605000,"type":"run_started","name":"filler run 5","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":5}],"run_id":"r-many-05"}
+{"seq":25,"at":1796115605000,"type":"run_started","name":"filler run 6","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":6}],"run_id":"r-many-06"}
+{"seq":26,"at":1796115605000,"type":"run_started","name":"filler run 7","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":7}],"run_id":"r-many-07"}
+{"seq":27,"at":1796115605000,"type":"run_started","name":"filler run 8","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":8}],"run_id":"r-many-08"}
+{"seq":28,"at":1796115605000,"type":"run_started","name":"filler run 9","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":9}],"run_id":"r-many-09"}
+{"seq":29,"at":1796115605000,"type":"run_started","name":"filler run 10","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":10}],"run_id":"r-many-10"}
+{"seq":30,"at":1796115605000,"type":"run_started","name":"filler run 11","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":11}],"run_id":"r-many-11"}
+{"seq":31,"at":1796115605000,"type":"run_started","name":"filler run 12","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":12}],"run_id":"r-many-12"}
+{"seq":32,"at":1796115605000,"type":"run_started","name":"filler run 13","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":13}],"run_id":"r-many-13"}
+{"seq":33,"at":1796115605000,"type":"run_started","name":"filler run 14","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":14}],"run_id":"r-many-14"}
+{"seq":34,"at":1796115605000,"type":"run_started","name":"filler run 15","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":15}],"run_id":"r-many-15"}
+{"seq":35,"at":1796115605000,"type":"run_started","name":"filler run 16","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":16}],"run_id":"r-many-16"}
+{"seq":36,"at":1796115605000,"type":"run_started","name":"filler run 17","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":17}],"run_id":"r-many-17"}
+{"seq":37,"at":1796115605000,"type":"run_started","name":"filler run 18","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":18}],"run_id":"r-many-18"}
+{"seq":38,"at":1796115605000,"type":"run_started","name":"filler run 19","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":19}],"run_id":"r-many-19"}
+{"seq":39,"at":1796115605000,"type":"run_started","name":"filler run 20","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":20}],"run_id":"r-many-20"}
+{"seq":40,"at":1796115605000,"type":"run_started","name":"filler run 21","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":21}],"run_id":"r-many-21"}
+{"seq":41,"at":1796115605000,"type":"run_started","name":"filler run 22","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":22}],"run_id":"r-many-22"}
+{"seq":42,"at":1796115605000,"type":"run_started","name":"filler run 23","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":23}],"run_id":"r-many-23"}
+{"seq":43,"at":1796115605000,"type":"run_started","name":"filler run 24","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":24}],"run_id":"r-many-24"}
+{"seq":44,"at":1796115605000,"type":"run_started","name":"filler run 25","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":25}],"run_id":"r-many-25"}
+{"seq":45,"at":1796115605000,"type":"run_started","name":"filler run 26","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":26}],"run_id":"r-many-26"}
+{"seq":46,"at":1796115605000,"type":"run_started","name":"filler run 27","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":27}],"run_id":"r-many-27"}
+{"seq":47,"at":1796115605000,"type":"run_started","name":"filler run 28","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":28}],"run_id":"r-many-28"}
+{"seq":48,"at":1796115605000,"type":"run_started","name":"filler run 29","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":29}],"run_id":"r-many-29"}
+{"seq":49,"at":1796115605000,"type":"run_started","name":"filler run 30","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":30}],"run_id":"r-many-30"}
+{"seq":50,"at":1796115605000,"type":"run_started","name":"filler run 31","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":31}],"run_id":"r-many-31"}
+{"seq":51,"at":1796115605000,"type":"run_started","name":"filler run 32","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":32}],"run_id":"r-many-32"}
+{"seq":52,"at":1796115605000,"type":"run_started","name":"filler run 33","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":33}],"run_id":"r-many-33"}
+{"seq":53,"at":1796115605000,"type":"run_started","name":"filler run 34","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":34}],"run_id":"r-many-34"}
+{"seq":54,"at":1796115605000,"type":"run_started","name":"filler run 35","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":35}],"run_id":"r-many-35"}
+{"seq":55,"at":1796115605000,"type":"run_started","name":"filler run 36","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":36}],"run_id":"r-many-36"}
+{"seq":56,"at":1796115605000,"type":"run_started","name":"filler run 37","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":37}],"run_id":"r-many-37"}
+{"seq":57,"at":1796115605000,"type":"run_started","name":"filler run 38","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":38}],"run_id":"r-many-38"}
+{"seq":58,"at":1796115605000,"type":"run_started","name":"filler run 39","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":39}],"run_id":"r-many-39"}
+{"seq":59,"at":1796115605000,"type":"run_started","name":"filler run 40","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":40}],"run_id":"r-many-40"}
+{"seq":60,"at":1796115605000,"type":"run_started","name":"filler run 41","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":41}],"run_id":"r-many-41"}
+{"seq":61,"at":1796115605000,"type":"run_started","name":"filler run 42","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":42}],"run_id":"r-many-42"}
+{"seq":62,"at":1796115605000,"type":"run_started","name":"filler run 43","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":43}],"run_id":"r-many-43"}
+{"seq":63,"at":1796115605000,"type":"run_started","name":"filler run 44","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":44}],"run_id":"r-many-44"}
+{"seq":64,"at":1796115605000,"type":"run_started","name":"filler run 45","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":45}],"run_id":"r-many-45"}
+{"seq":65,"at":1796115605000,"type":"run_started","name":"filler run 46","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":46}],"run_id":"r-many-46"}
+{"seq":66,"at":1796115605000,"type":"run_started","name":"filler run 47","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":47}],"run_id":"r-many-47"}
+{"seq":67,"at":1796115605000,"type":"run_started","name":"filler run 48","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":48}],"run_id":"r-many-48"}
+{"seq":68,"at":1796115605000,"type":"run_started","name":"filler run 49","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":49}],"run_id":"r-many-49"}
+{"seq":69,"at":1796115605000,"type":"run_started","name":"filler run 50","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":50}],"run_id":"r-many-50"}
+{"seq":70,"at":1796115605000,"type":"run_started","name":"filler run 51","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":51}],"run_id":"r-many-51"}
+{"seq":71,"at":1796115605000,"type":"run_started","name":"filler run 52","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":52}],"run_id":"r-many-52"}
+{"seq":72,"at":1796115605000,"type":"run_started","name":"filler run 53","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":53}],"run_id":"r-many-53"}
+{"seq":73,"at":1796115605000,"type":"run_started","name":"filler run 54","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":54}],"run_id":"r-many-54"}
+{"seq":74,"at":1796115605000,"type":"run_started","name":"filler run 55","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":55}],"run_id":"r-many-55"}
+{"seq":75,"at":1796115605000,"type":"run_started","name":"filler run 56","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":56}],"run_id":"r-many-56"}
+{"seq":76,"at":1796115605000,"type":"run_started","name":"filler run 57","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":57}],"run_id":"r-many-57"}
+{"seq":77,"at":1796115605000,"type":"run_started","name":"filler run 58","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":58}],"run_id":"r-many-58"}
+{"seq":78,"at":1796115605000,"type":"run_started","name":"filler run 59","stages":["extract","dedup","filters","decontam","mix","tokenize","pack"],"config":[{"key":"seed","value":59}],"run_id":"r-many-59"}
 {"seq":79,"at":1796115606000,"type":"stage_finished","stage":"mix","docs_in":4745832100,"docs_out":3939040643,"elapsed_ms":36000000,"artifact_id":"mix.ffffffffffffffffffffffffffffffffffffffff","run_id":"r-huge"}
 {"seq":80,"at":1796115606000,"type":"stage_finished","stage":"mix","docs_in":0,"docs_out":0,"elapsed_ms":0,"artifact_id":"mix.0000","run_id":"r-zero"}
 {"seq":81,"at":1796115606000,"type":"system_sample","cpu_percent":0,"rss_bytes":0,"run_id":"r-many-00"}

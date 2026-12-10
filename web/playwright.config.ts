@@ -18,6 +18,11 @@ export default defineConfig({
     viewport: { width: 1280, height: 900 },
     ...(executablePath === undefined ? {} : { launchOptions: { executablePath } }),
   },
+  projects: [
+    { name: "checks", testIgnore: /performance\.spec\.ts$/ },
+    // Frame timing needs the machine to itself: run it after the other checks.
+    { name: "performance", testMatch: /performance\.spec\.ts$/, dependencies: ["checks"] },
+  ],
   webServer: {
     command: "pnpm exec vp preview --host 127.0.0.1 --port 4174 --strictPort",
     url: "http://127.0.0.1:4174/",

@@ -12,7 +12,21 @@
   </head>
   <body>
     <noscript>Galactus needs JavaScript to show live runs.</noscript>
-    <div id="root"></div>
+    <!-- Shown until the app mounts (it waits up to 300 ms for fonts), so the
+         page is never blank and the status line is there from the first frame. -->
+    <div id="root">
+      <header
+        style="
+          display: flex;
+          padding: 0.5rem 1rem;
+          font:
+            12px system-ui,
+            sans-serif;
+        "
+      >
+        <p role="status" aria-live="polite" style="margin-left: auto">Starting galactus…</p>
+      </header>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

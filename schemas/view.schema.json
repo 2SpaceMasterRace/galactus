@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://galactus.dev/schemas/view.schema.json",
+  "title": "SavedView",
+  "description": "DRAFT. A saved panel layout: one plain file in .galactus/views/<name>.json, served by GET /api/views (an array of these) and written by PUT /api/views/<name>. Written by the web team as a stand-in until the Python PRD publishes the backend contract.",
+  "$defs": {
+    "PanelId": {
+      "enum": ["pipeline", "throughput", "cpu", "memory", "artifacts"],
+      "description": "The panels of the Overview page."
+    },
+    "PanelSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "hidden", "pinned"],
+      "properties": {
+        "id": { "$ref": "#/$defs/PanelId" },
+        "hidden": { "type": "boolean" },
+        "pinned": { "type": "boolean", "description": "Pinned panels come first, above the rest." }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "page", "panels"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "File name without .json: letters, digits, dot, dash and underscore."
+    },
+    "page": { "const": "overview" },
+    "panels": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/PanelSlot" },
+      "description": "Panels in display order."
+    }
+  }
+}

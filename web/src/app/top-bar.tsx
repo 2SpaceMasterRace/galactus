@@ -3,7 +3,7 @@ import { Match } from "effect";
 import { For } from "solid-js";
 import type { Connection } from "../domain/connection.ts";
 import { formatCount } from "../domain/format.ts";
-import { formatRoute, pages } from "../domain/route.ts";
+import { formatRoute, pages, toPage } from "../domain/route.ts";
 import type { Page } from "../domain/route.ts";
 import { nowAtom } from "../state/clock.ts";
 import { dataSourceAtom } from "../state/data-source.ts";
@@ -61,7 +61,7 @@ export function TopBar() {
         <ul class="flex gap-4 text-sm">
           <For each={pages}>
             {(page) => {
-              const target = () => ({ ...route(), page, stage: undefined });
+              const target = () => toPage(route(), page);
               return (
                 <li>
                   <a

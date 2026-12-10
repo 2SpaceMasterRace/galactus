@@ -35,6 +35,21 @@ export type Millis = typeof Millis.Type;
 export const Stage = Schema.Literals(["extract", "dedup", "filters", "decontam", "mix", "tokenize", "pack"]);
 export type Stage = typeof Stage.Type;
 
+/** One recipe setting. Strings, finite numbers and booleans only; nested recipe sections are flattened into dotted keys. */
+export const ConfigValue = Schema.Union([
+  Schema.String,
+  Schema.Finite,
+  Schema.Boolean,
+]);
+export type ConfigValue = typeof ConfigValue.Type;
+
+/** One flattened recipe setting, for example dedup.threshold = 0.8. */
+export const ConfigEntry = Schema.Struct({
+  "key": Schema.String.check(Schema.isMinLength(1)),
+  "value": ConfigValue,
+});
+export type ConfigEntry = typeof ConfigEntry.Type;
+
 export const RunStarted = Schema.Struct({
   "type": Schema.Literal("run_started"),
   "seq": Seq,
@@ -42,6 +57,7 @@ export const RunStarted = Schema.Struct({
   "at": Instant,
   "name": Schema.String.check(Schema.isMinLength(1)),
   "stages": Schema.Array(Stage),
+  "config": Schema.Array(ConfigEntry),
 });
 export type RunStarted = typeof RunStarted.Type;
 

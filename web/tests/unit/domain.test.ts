@@ -2,8 +2,15 @@ import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { formatCount, formatDuration, formatShare } from "../../src/domain/format.ts";
 import { funnelOf } from "../../src/domain/funnel.ts";
-import { formatRoute, pages, parseRoute } from "../../src/domain/route.ts";
-import type { Route } from "../../src/domain/route.ts";
+import {
+  documentViews,
+  formatRoute,
+  historyKey,
+  pageState,
+  pages,
+  parseRoute,
+} from "../../src/domain/route.ts";
+import type { PageState, Route } from "../../src/domain/route.ts";
 import { applyEvent, emptyWorkspace } from "../../src/domain/run.ts";
 import type { Workspace } from "../../src/domain/run.ts";
 import type { RunEvent } from "../../src/domain/run-event.ts";
@@ -18,6 +25,8 @@ import {
   pipelineCounts,
   runId,
   seq,
+  sequenceIndex,
+  shardId,
 } from "./support/arbitraries.ts";
 
 const fold = (events: ReadonlyArray<RunEvent>): Workspace => {
@@ -80,6 +89,7 @@ describe("funnel", () => {
           at: at(0),
           name: "synthetic",
           stages,
+          config: [],
         });
         rows.forEach((row, i) => {
           workspace = applyEvent(workspace, {
@@ -115,7 +125,15 @@ describe("funnel", () => {
   it("does not reopen a finished stage when a late progress event arrives", () => {
     const id = runId("r-1");
     const log: ReadonlyArray<RunEvent> = [
-      { _tag: "RunStarted", seq: seq(1), runId: id, at: at(0), name: "synthetic", stages },
+      {
+        _tag: "RunStarted",
+        seq: seq(1),
+        runId: id,
+        at: at(0),
+        name: "synthetic",
+        stages,
+        config: [],
+      },
       {
         _tag: "StageFinished",
         seq: seq(2),
@@ -167,18 +185,39 @@ describe("formatting", () => {
 });
 
 describe("routes", () => {
-  it("round-trip through the URL", () => {
-    const route: fc.Arbitrary<Route> = fc
+  const runs = fc
+    .uniqueArray(fc.stringMatching(/^r-[0-9a-z]{1,6}$/), { maxLength: 4 })
+    .map((ids) => ids.map(runId));
+  const natural = fc.integer({ min: 0, max: 999_999_999 });
+  const page: fc.Arbitrary<PageState> = fc.oneof(
+    fc.constant({ page: "overview" as const }),
+    fc.constant({ page: "benchmarks" as const }),
+    fc.constantFrom(...stages).map((stage) => ({ page: "stages" as const, stage })),
+    fc.option(fc.stringMatching(/^r-[0-9a-z]{1,6}$/), { nil: undefined }).map((version) => ({
+      page: "compare" as const,
+      version: version === undefined ? undefined : runId(version),
+    })),
+    fc
       .record({
-        page: fc.constantFrom(...pages),
-        runs: fc.uniqueArray(fc.stringMatching(/^r-[0-9a-z]{1,6}$/), { maxLength: 4 }),
-        stage: fc.option(fc.constantFrom(...stages), { nil: undefined }),
+        sequence: fc.option(fc.record({ shard: natural, index: natural }), { nil: undefined }),
+        segment: natural,
+        view: fc.constantFrom(...documentViews),
       })
       .map((r) => ({
-        page: r.page,
-        runs: r.runs.map(runId),
-        stage: r.page === "stages" ? r.stage : undefined,
-      }));
+        page: "lineage" as const,
+        sequence:
+          r.sequence === undefined
+            ? undefined
+            : { shard: shardId(r.sequence.shard), index: sequenceIndex(r.sequence.index) },
+        segment: r.segment,
+        view: r.view,
+      })),
+  );
+  const route: fc.Arbitrary<Route> = fc
+    .record({ runs, page })
+    .map((r): Route => ({ runs: r.runs, ...r.page }));
+
+  it("round-trip through the URL", () => {
     fc.assert(
       fc.property(route, (r) => {
         const url = new URL(formatRoute(r), "http://localhost");
@@ -187,11 +226,43 @@ describe("routes", () => {
     );
   });
 
-  it("falls back to the overview for unknown paths", () => {
-    expect(parseRoute("/nope", "?runs=,,")).toEqual({
-      page: "overview",
+  it("opens every page in its default state from a bare path", () => {
+    for (const p of pages) {
+      expect(parseRoute(`/${p}`, "")).toEqual({ runs: [], ...pageState(p) });
+    }
+  });
+
+  it("falls back to defaults for unknown or malformed parts", () => {
+    expect(parseRoute("/nope", "?runs=,,")).toEqual({ runs: [], page: "overview" });
+    expect(parseRoute("/stages/nope", "")).toEqual({ runs: [], page: "stages", stage: "extract" });
+    expect(parseRoute("/lineage/-1/x", "?segment=abc&view=nope")).toEqual({
       runs: [],
-      stage: undefined,
+      ...pageState("lineage"),
     });
+  });
+});
+
+describe("historyKey", () => {
+  const base = parseRoute("/lineage/0/3", "?runs=r-001&segment=2&view=source");
+  it("ignores the segment and view inside one sequence, so stepping them does not flood history", () => {
+    expect(historyKey(base)).toBe(historyKey(parseRoute("/lineage/0/3", "?runs=r-001")));
+  });
+  it("a different sequence, page or run selection is a new history entry", () => {
+    for (const other of [
+      parseRoute("/lineage/0/4", "?runs=r-001&segment=2&view=source"),
+      parseRoute("/lineage/0/3", "?runs=r-002&segment=2&view=source"),
+      parseRoute("/overview", "?runs=r-001"),
+    ]) {
+      expect(historyKey(other)).not.toBe(historyKey(base));
+    }
+  });
+  it("scrubbing the compare version replaces, changing runs pushes", () => {
+    const compare = parseRoute("/compare", "?runs=r-001,r-002&version=r-001");
+    expect(historyKey(compare)).toBe(
+      historyKey(parseRoute("/compare", "?runs=r-001,r-002&version=r-002")),
+    );
+    expect(historyKey(compare)).not.toBe(
+      historyKey(parseRoute("/compare", "?runs=r-001&version=r-001")),
+    );
   });
 });

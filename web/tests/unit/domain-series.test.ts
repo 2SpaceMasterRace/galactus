@@ -42,6 +42,7 @@ const started: RunEvent = {
   at: at(0),
   name: "synthetic",
   stages,
+  config: [],
 };
 const progress = (n: number, docsIn: number, elapsed: number): RunEvent => ({
   _tag: "StageProgressed",

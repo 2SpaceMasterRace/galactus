@@ -11,7 +11,13 @@ const pages = [
     path: "/compare",
     heading: "Select two or more runs to compare",
   },
-  { name: "lineage", path: "/lineage", heading: "Lineage is not built yet" },
+  { name: "lineage", path: "/lineage/0/0", heading: "Lineage shard 0" },
+  {
+    name: "lineage decisions",
+    path: "/lineage/0/1?segment=1&view=decisions",
+    heading: "Lineage shard 0",
+  },
+  { name: "compare history only", path: "/compare?version=r-002", heading: "Recipe history" },
   { name: "benchmarks", path: "/benchmarks", heading: "No benchmark results yet" },
 ] as const;
 

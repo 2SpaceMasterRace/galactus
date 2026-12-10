@@ -48,3 +48,7 @@ export const formatBytes = (bytes: number): string => {
   const name = { k: "kB", M: "MB", B: "GB", T: "TB" }[suffix];
   return name === undefined ? count : `${count.slice(0, -1)} ${name}`;
 };
+
+/** Exact integers with thousands separators, for offsets and positions: 1840 -> "1,840". */
+export const formatExact = (n: number): string =>
+  Number.isFinite(n) ? Math.round(n).toLocaleString("en-US") : "-";

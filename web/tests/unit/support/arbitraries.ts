@@ -2,11 +2,16 @@ import fc from "fast-check";
 import {
   isArtifactId,
   isBytes,
+  isClusterId,
   isCount,
+  isDocId,
   isInstant,
   isMillis,
   isRunId,
   isSeq,
+  isSequenceIndex,
+  isShardId,
+  isTokens,
 } from "../../../src/domain/ids.ts";
 import type { RunEvent } from "../../../src/domain/run-event.ts";
 import { stages } from "../../../src/domain/stage.ts";
@@ -25,6 +30,11 @@ export const count = (n: number) => make(isCount, n);
 export const millis = (n: number) => make(isMillis, n);
 export const artifact = (s: string) => make(isArtifactId, s);
 export const bytes = (n: number) => make(isBytes, n);
+export const shardId = (n: number) => make(isShardId, n);
+export const sequenceIndex = (n: number) => make(isSequenceIndex, n);
+export const tokens = (n: number) => make(isTokens, n);
+export const docId = (s: string) => make(isDocId, s);
+export const clusterId = (s: string) => make(isClusterId, s);
 
 /** Documents entering and leaving each stage of one valid pipeline: out <= in, in = previous out. */
 export const pipelineCounts = fc
@@ -76,6 +86,7 @@ export const eventLog: fc.Arbitrary<ReadonlyArray<RunEvent>> = fc
           runId: id,
           name: `synthetic ${step.run}`,
           stages,
+          config: [],
         });
       }
       const counts = {

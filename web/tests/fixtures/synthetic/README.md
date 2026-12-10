@@ -10,3 +10,9 @@ running when the log ends, with a 79-character name to stress the runs rail.
 
 Replace it with a log recorded by `galactus run` as soon as one exists; keep
 this file next to any synthetic log that remains.
+
+`lineage.json` is **synthetic** too: six packed sequences of shard 0 in the
+shape of `GET /api/lineage/shards/{shard}/sequences/{index}`
+(`schemas/lineage.schema.json`, a draft). The prose was written for the
+fixture; document IDs, URLs, scores, cluster sizes and token counts are made
+up (tokens are estimated as four characters each).

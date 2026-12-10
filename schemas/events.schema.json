@@ -49,17 +49,36 @@
       "enum": ["extract", "dedup", "filters", "decontam", "mix", "tokenize", "pack"],
       "description": "Pipeline stages in execution order."
     },
+    "ConfigValue": {
+      "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }],
+      "description": "One recipe setting. Strings, finite numbers and booleans only; nested recipe sections are flattened into dotted keys."
+    },
+    "ConfigEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "$ref": "#/$defs/ConfigValue" }
+      },
+      "description": "One flattened recipe setting, for example dedup.threshold = 0.8."
+    },
     "RunStarted": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "seq", "run_id", "at", "name", "stages"],
+      "required": ["type", "seq", "run_id", "at", "name", "stages", "config"],
       "properties": {
         "type": { "const": "run_started" },
         "seq": { "$ref": "#/$defs/Seq" },
         "run_id": { "$ref": "#/$defs/RunId" },
         "at": { "$ref": "#/$defs/Instant" },
         "name": { "type": "string", "minLength": 1 },
-        "stages": { "type": "array", "items": { "$ref": "#/$defs/Stage" } }
+        "stages": { "type": "array", "items": { "$ref": "#/$defs/Stage" } },
+        "config": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigEntry" },
+          "description": "The run's recipe, flattened, sorted by key, each key once."
+        }
       }
     },
     "StageProgress": {

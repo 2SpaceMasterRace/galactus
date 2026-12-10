@@ -1,11 +1,21 @@
 import { expect, test } from "@playwright/test";
 import { openReplay } from "./support.ts";
 
-// Budgets from section 8 of the frontend doc.
+// One worker, one test at a time: timings must not compete with each other.
+test.describe.configure({ mode: "default" });
 
-test("live replay does not drop frames", async ({ page }) => {
+// Budgets from section 8 of the frontend doc. This file runs in its own
+// Playwright project after every other check, alone, so other browsers
+// competing for the CPU do not show up as dropped frames.
+
+test("no frame takes longer than one 60 Hz frame while events stream in", async ({ page }) => {
+  // pace=20 streams the 236-event log for about 5 s, so the 3 s window below
+  // is entirely live updates.
   await page.goto("/overview?pace=20");
-  // Record the gap between animation frames while events stream in.
+  // Measure from the moment the first screen is complete (shell, funnel and all
+  // three charts built). Boot work before the first paint is not a dropped frame:
+  // there was no earlier frame on screen to hold.
+  await expect(page.locator("main canvas")).toHaveCount(3);
   const gaps = await page.evaluate(
     () =>
       new Promise<Array<number>>((resolve) => {
@@ -23,12 +33,15 @@ test("live replay does not drop frames", async ({ page }) => {
   );
   const sorted = [...gaps].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
+  const worst = sorted.at(-1) ?? 0;
   test.info().annotations.push({
     type: "frame gaps (ms)",
-    description: `p95 ${p95.toFixed(1)}, max ${Math.max(...gaps).toFixed(1)}, n ${gaps.length}`,
+    description: `p95 ${p95.toFixed(1)}, max ${worst.toFixed(1)}, n ${gaps.length}`,
   });
-  // One frame at 60 Hz is 16.7 ms; allow scheduler jitter of 2 ms on the p95.
-  expect(p95).toBeLessThanOrEqual(18.7);
+  // One frame at 60 Hz is 16.7 ms. rAF timestamps snap to vsync, so a frame
+  // that ran long shows up as a gap of two frames (33 ms); 20 ms leaves room
+  // for timer jitter while still failing every dropped frame.
+  expect(worst).toBeLessThanOrEqual(20);
 });
 
 test("selecting a run shows it within 100 ms (p95)", async ({ page }) => {
