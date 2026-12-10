@@ -1,0 +1,90 @@
+[
+  {
+    "id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796701212.332101,
+    "finished": 1796701212.5103388,
+    "error": null
+  },
+  {
+    "id": "2af0f97113f84bf1b874639ef45a45ca",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796701212.037285,
+    "finished": 1796701212.3272953,
+    "error": null
+  },
+  {
+    "id": "ccb6e613346b4eae9a32c6886df92a49",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796691304.3054645,
+    "finished": 1796691304.5313609,
+    "error": null
+  },
+  {
+    "id": "5b5f9ca0e37b4fd89b04e5f11341e72a",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796691304.0415535,
+    "finished": 1796691304.3007898,
+    "error": null
+  },
+  {
+    "id": "5f0e0389ffc741db87686388f70cf88e",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796531787.0742733,
+    "finished": 1796531787.1953328,
+    "error": null
+  },
+  {
+    "id": "d8bbf9828be34a5b842e6bb6992108ff",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796531786.8178372,
+    "finished": 1796531787.0705836,
+    "error": null
+  },
+  {
+    "id": "a39ffb7ec0c44ff497d5f802c116f759",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796530553.8769894,
+    "finished": 1796530554.4151,
+    "error": null
+  },
+  {
+    "id": "12a6598977c24f1293f7d59351f2fa38",
+    "name": "reproducible-demo",
+    "status": "completed",
+    "config": {
+      "recipe": "{\"benchmark_paths\":[\"examples/benchmark.txt\"],\"format\":\"jsonl\",\"max_train_bytes\":1000000,\"min_alpha_ratio\":0.2,\"min_words\":2,\"name\":\"reproducible-demo\",\"ngram\":5,\"seed\":0,\"sequence_length\":32,\"source\":\"examples/demo.jsonl\",\"threshold\":0.8,\"vocab_size\":280}"
+    },
+    "started": 1796530550.82298,
+    "finished": 1796530553.8634,
+    "error": null
+  }
+]

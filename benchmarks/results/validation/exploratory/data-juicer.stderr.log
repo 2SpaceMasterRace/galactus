@@ -1,0 +1,10 @@
+2026-12-07 23:53:15.314 -05:00 | WARNING  | data_juicer.utils.lazy_loader:_install_package:401 - No version constraint found in pyproject.toml for ray, using original spec: ray
+2026-12-07 23:53:15.315 -05:00 | INFO     | data_juicer.utils.lazy_loader:_install_package:408 - Installing ray using uv...
+Using Python 3.11.18 environment at: .bench-envs/data-juicer
+Resolved 18 packages in 22ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 2 packages in 726ms
+ + msgpack==1.2.4
+ + ray==2.61.0

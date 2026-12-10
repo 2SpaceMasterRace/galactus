@@ -1,0 +1,178 @@
+Using CPython 3.11.18
+warning: The requested interpreter resolved to Python 3.11.18, which is incompatible with the project's Python requirement: `>=3.15` (from `project.requires-python`)
+Creating virtual environment at: .bench-envs/nemo-curator
+Activate with: source .bench-envs/nemo-curator/bin/activate
+Using Python 3.11.18 environment at: .bench-envs/nemo-curator
+Resolved 10 packages in 10.63s
+Downloading torch (199.8MiB)
+Downloading setuptools (1.2MiB)
+Downloading sympy (6.0MiB)
+ Downloaded setuptools
+Downloading networkx (2.0MiB)
+ Downloaded sympy
+ Downloaded networkx
+ Downloaded torch
+Prepared 10 packages in 8.65s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 10 packages in 3.70s
+ + filelock==4.2.4
+ + fsspec==2026.9.0
+ + jinja2==3.1.6
+ + markupsafe==3.0.3
+ + mpmath==1.3.0
+ + networkx==3.6.1
+ + setuptools==78.1.0
+ + sympy==1.14.0
+ + torch==2.15.0+cpu
+ + typing-extensions==4.16.0
+Using Python 3.11.18 environment at: .bench-envs/nemo-curator
+Using Python 3.11.18 environment at: .bench-envs/nemo-curator
+WARN Fixing invalid version specifier by removing stray quotes (before: `>= '2.7'`; after: `>= 2.7`)
+Resolved 116 packages in 11.06s
+   Building antlr4-python3-runtime==4.9.3
+   Building jieba==0.42.1
+Downloading cryptography (4.7MiB)
+Downloading openai (2.4MiB)
+Downloading virtualenv (2.9MiB)
+Downloading transformers (13.4MiB)
+   Building comment-parser==1.2.4
+      Built antlr4-python3-runtime==4.9.3
+Downloading tokenizers (3.2MiB)
+Downloading obstore (5.3MiB)
+Downloading py-spy (2.8MiB)
+Downloading numpy (16.1MiB)
+Downloading kernels (2.5MiB)
+Downloading grpcio (7.1MiB)
+Downloading cosmos-xenna (4.4MiB)
+Downloading pulp (15.6MiB)
+Downloading ray (77.4MiB)
+Downloading nemo-curator (1.1MiB)
+      Built comment-parser==1.2.4
+ Downloaded openai
+ Downloaded nemo-curator
+ Downloaded virtualenv
+ Downloaded cryptography
+ Downloaded grpcio
+ Downloaded obstore
+ Downloaded cosmos-xenna
+ Downloaded tokenizers
+ Downloaded py-spy
+ Downloaded kernels
+ Downloaded transformers
+ Downloaded numpy
+ Downloaded pulp
+      Built jieba==0.42.1
+ Downloaded ray
+Prepared 54 packages in 3.65s
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 106 packages in 4.84s
+ + absl-py==2.5.1
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiohttp-cors==0.8.1
+ + aiosignal==1.4.0
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + antlr4-python3-runtime==4.9.3
+ + anyio==4.16.0
+ + attrs==26.1.0
+ + cattrs==26.2.1
+ + certifi==2026.11.20
+ + cffi==2.1.1
+ + charset-normalizer==3.5.3
+ + click==8.5.1
+ + colorful==0.5.8
+ + comment-parser==1.2.4
+ + cosmos-xenna==0.2.0
+ + cryptography==51.0.1
+ + datasets==5.2.0
+ + dill==0.4.1
+ + distlib==0.4.4
+ + frozenlist==1.8.0
+ + google-api-core==2.46.0
+ + google-auth==2.63.3
+ + googleapis-common-protos==1.76.0
+ + grpcio==1.86.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.18.1
+ + httpx2==2.18.1
+ + huggingface-hub==2.6.0
+ + hydra-core==1.3.8
+ + idna==3.21
+ + jieba==0.42.1
+ + jiter==0.19.0
+ + jsonschema==4.26.0
+ + jsonschema-specifications==2025.9.1
+ + kernels==0.19.1
+ + lmdb==3.0.0
+ + loguru==0.8.0
+ + markdown-it-py==4.3.0
+ + mdurl==0.1.2
+ + mecab-python3==1.0.12
+ + msgpack==1.2.4
+ + multidict==7.2.1
+ + multiprocess==0.70.19
+ + nemo-curator==1.4.0
+ + numpy==2.4.6
+ + obstore==0.12.1
+ + omegaconf==2.3.1
+ + openai==3.66.0
+ + opencensus==0.11.4
+ + opencensus-context==0.1.3
+ + opentelemetry-api==1.46.1
+ + opentelemetry-exporter-prometheus==0.67b1
+ + opentelemetry-proto==1.46.1
+ + opentelemetry-sdk==1.46.1
+ + opentelemetry-semantic-conventions==0.67b1
+ + packaging==26.4
+ + pandas==3.1.2
+ + platformdirs==4.14.9
+ + portpicker==1.6.0
+ + prometheus-client==0.26.0
+ + propcache==0.5.4
+ + proto-plus==1.29.0
+ + protobuf==7.36.2
+ + psutil==7.2.2
+ + pulp==3.3.2
+ + py-spy==0.4.4
+ + pyarrow==26.0.1
+ + pyasn1==0.6.5
+ + pyasn1-modules==0.4.2
+ + pycparser==3.12
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + python-dateutil==4.0.0
+ + python-discovery==1.9.10
+ + python-magic==0.4.24
+ + pyyaml==6.0.4
+ + ray==2.61.0
+ + referencing==0.37.0
+ + regex==2026.12.6
+ + requests==2.34.2
+ + rich==15.0.0
+ + rpds-py==2026.9.1
+ + safetensors==0.8.0
+ + shellingham==1.5.4
+ + six==1.17.0
+ + smart-open==10.0.3
+ + sniffio==1.3.1
+ + tabulate==0.10.0
+ + tokenizers==0.23.3
+ + tomlkit==0.15.3
+ + tqdm==4.70.1
+ + transformers==5.27.0
+ + truststore==0.10.5
+ + typer==0.29.3
+ + typing-inspection==0.4.5
+ + tzdata==2026.6
+ + urllib3==2.8.0
+ + virtualenv==21.16.0
+ + wrapt==2.5.2
+ + xxhash==4.1.0
+ + yarl==1.25.1

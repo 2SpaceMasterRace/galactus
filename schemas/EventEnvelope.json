@@ -1,0 +1,330 @@
+{
+  "$defs": {
+    "EventModel": {
+      "discriminator": {
+        "mapping": {
+          "Progress": "#/$defs/_Progress",
+          "RunFailed": "#/$defs/_Failed",
+          "Sample": "#/$defs/_Sample",
+          "StageFinished": "#/$defs/_Finished",
+          "StageStarted": "#/$defs/_Started"
+        },
+        "propertyName": "tag"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/_Started"
+        },
+        {
+          "$ref": "#/$defs/_Progress"
+        },
+        {
+          "$ref": "#/$defs/_Sample"
+        },
+        {
+          "$ref": "#/$defs/_Finished"
+        },
+        {
+          "$ref": "#/$defs/_Failed"
+        }
+      ]
+    },
+    "StatsModel": {
+      "additionalProperties": false,
+      "description": "Observed stage metrics; elapsed_seconds excludes queue time.",
+      "properties": {
+        "cache_hit": {
+          "title": "Cache Hit",
+          "type": "boolean"
+        },
+        "cpu_seconds": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cpu Seconds"
+        },
+        "dropped": {
+          "minimum": 0,
+          "title": "Dropped",
+          "type": "integer"
+        },
+        "elapsed_seconds": {
+          "minimum": 0,
+          "title": "Elapsed Seconds",
+          "type": "number"
+        },
+        "kept": {
+          "minimum": 0,
+          "title": "Kept",
+          "type": "integer"
+        },
+        "processed": {
+          "minimum": 0,
+          "title": "Processed",
+          "type": "integer"
+        },
+        "rss_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rss Bytes"
+        },
+        "sequences": {
+          "minimum": 0,
+          "title": "Sequences",
+          "type": "integer"
+        },
+        "tokens": {
+          "minimum": 0,
+          "title": "Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "processed",
+        "kept",
+        "dropped",
+        "tokens",
+        "sequences",
+        "elapsed_seconds",
+        "cache_hit"
+      ],
+      "title": "StatsModel",
+      "type": "object"
+    },
+    "_Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "cluster": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cluster"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "tag": {
+          "enum": [
+            "kept",
+            "dropped"
+          ],
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "reason",
+        "cluster"
+      ],
+      "title": "_Decision",
+      "type": "object"
+    },
+    "_Failed": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "tag": {
+          "const": "RunFailed",
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "run_id",
+        "stage",
+        "message"
+      ],
+      "title": "_Failed",
+      "type": "object"
+    },
+    "_Finished": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "stats": {
+          "$ref": "#/$defs/StatsModel"
+        },
+        "tag": {
+          "const": "StageFinished",
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "run_id",
+        "stage",
+        "artifact_id",
+        "stats"
+      ],
+      "title": "_Finished",
+      "type": "object"
+    },
+    "_Progress": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "stats": {
+          "$ref": "#/$defs/StatsModel"
+        },
+        "tag": {
+          "const": "Progress",
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "run_id",
+        "stage",
+        "stats"
+      ],
+      "title": "_Progress",
+      "type": "object"
+    },
+    "_Sample": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/_Decision"
+        },
+        "doc_id": {
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "tag": {
+          "const": "Sample",
+          "title": "Tag",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "run_id",
+        "stage",
+        "doc_id",
+        "text",
+        "decision"
+      ],
+      "title": "_Sample",
+      "type": "object"
+    },
+    "_Started": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "stage": {
+          "title": "Stage",
+          "type": "string"
+        },
+        "tag": {
+          "const": "StageStarted",
+          "title": "Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "run_id",
+        "stage",
+        "artifact_id"
+      ],
+      "title": "_Started",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Global monotonic sequence cursor and a typed event.",
+  "properties": {
+    "created": {
+      "title": "Created",
+      "type": "number"
+    },
+    "event": {
+      "$ref": "#/$defs/EventModel"
+    },
+    "seq": {
+      "minimum": 1,
+      "title": "Seq",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "seq",
+    "created",
+    "event"
+  ],
+  "title": "EventEnvelope",
+  "type": "object"
+}

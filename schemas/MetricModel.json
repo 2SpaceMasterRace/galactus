@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "description": "Measured process-wide CPU and peak RSS, sampled while a stage executes.",
+  "properties": {
+    "cpu_percent": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cpu Percent"
+    },
+    "cpu_seconds": {
+      "minimum": 0,
+      "title": "Cpu Seconds",
+      "type": "number"
+    },
+    "created": {
+      "title": "Created",
+      "type": "number"
+    },
+    "peak_rss_bytes": {
+      "minimum": 0,
+      "title": "Peak Rss Bytes",
+      "type": "integer"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "stage": {
+      "title": "Stage",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "stage",
+    "created",
+    "cpu_seconds",
+    "peak_rss_bytes",
+    "cpu_percent"
+  ],
+  "title": "MetricModel",
+  "type": "object"
+}

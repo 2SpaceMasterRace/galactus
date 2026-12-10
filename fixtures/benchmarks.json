@@ -1,0 +1,37 @@
+[
+  {
+    "id": "adcd1d12a2ce4e6ffa6d1d806b21da88fa2bcfb051a44e89f3325df41b9ff2af",
+    "engine": "galactus-reference",
+    "operation": "exact UTF-8 dedup, first occurrence",
+    "input_sha256": "1dd0843bee7565c152033f718f9a28c4d7998477112e96508008e88635cca6cd",
+    "input_bytes": 1019,
+    "input_documents": 7,
+    "output_documents": 6,
+    "output_sha256": "e5c21f90c1fe10fb2f6c21b0454f3674b77e847550197c088021876931303150",
+    "correctness": "exact match to independent oracle",
+    "timing_scope": "dedup kernel only; input materialized before timing",
+    "runtime_seconds": [
+      5.5872999837447423e-05,
+      4.752199993163231e-05,
+      4.125299983570585e-05,
+      4.152900010012672e-05,
+      4.042000000481494e-05
+    ],
+    "median_seconds": 4.152900010012672e-05,
+    "stdev_seconds": 5.850414993788853e-06,
+    "documents_per_second": 168556.91163097954,
+    "sampled_peak_rss_bytes": [
+      39870464,
+      39870464,
+      39870464,
+      39870464,
+      39870464
+    ],
+    "rss_sample_interval_seconds": 0.005,
+    "python": "3.15.2 (main, Nov 11 2026, 00:19:20) [Clang 23.1.3 ]",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "",
+    "logical_cpus": 9,
+    "processing_threads": 1
+  }
+]

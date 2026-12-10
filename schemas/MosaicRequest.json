@@ -1,0 +1,26 @@
+{
+  "additionalProperties": false,
+  "description": "Mosaic HTTP query envelope restricted to read-only analytical results.",
+  "properties": {
+    "sql": {
+      "maxLength": 16384,
+      "minLength": 1,
+      "title": "Sql",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "json",
+        "arrow"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "type",
+    "sql"
+  ],
+  "title": "MosaicRequest",
+  "type": "object"
+}

@@ -1,0 +1,303 @@
+[
+  {
+    "id": "9f6680904fdc8a13b91ca8b2bbe4da6d4f5576d356127f3b21522ed305be2a85",
+    "operation": "ingest",
+    "version": "1",
+    "parameters": {
+      "sha256": "1dd0843bee7565c152033f718f9a28c4d7998477112e96508008e88635cca6cd",
+      "source": {
+        "format": "jsonl",
+        "max_document_bytes": 8000000,
+        "path": "/workspace/scratch/6ab5d7b35eec/galactus/examples/demo.jsonl"
+      }
+    },
+    "inputs": [],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 7,
+    "stats": {
+      "dropped": 0,
+      "kept": 7,
+      "processed": 7,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "94f16ec2bf874d62fa68a3d0eb386d2cb2ba05ccd2743636f07cbcbed16cbab2",
+      "rows.parquet": "10f91cbc6ce16d88e9bb225e0222ea6549c59b9b185c3b7edc469523a813861b"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "bcc44efbb7f74613f4e1fd175a9448c4475adfbea6b7c800610d214d9ad83aa9",
+    "operation": "exact_dedup",
+    "version": "1",
+    "parameters": {},
+    "inputs": [
+      "9f6680904fdc8a13b91ca8b2bbe4da6d4f5576d356127f3b21522ed305be2a85"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 6,
+    "stats": {
+      "dropped": 1,
+      "kept": 6,
+      "processed": 7,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "3740f426341f950fbd153e3ac55ac98ea5c9cdf4c82e3faec7c155b4773182e0",
+      "rows.parquet": "567d59b0f921815822cf0de49ad908aa9ade9d3cc57c03481dd6325fe6b7a76d"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "b21e3af425b7b7cfa367e4bdd9dccb05a36780af5e38bb24aa7bb592f9c62b05",
+    "operation": "dedup",
+    "version": "1",
+    "parameters": {
+      "bands": 16,
+      "rows": 4,
+      "seed": 0,
+      "shingle_size": 5,
+      "threshold": 0.8
+    },
+    "inputs": [
+      "bcc44efbb7f74613f4e1fd175a9448c4475adfbea6b7c800610d214d9ad83aa9"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 6,
+    "stats": {
+      "dropped": 0,
+      "kept": 6,
+      "processed": 6,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "99e5a5ae686065ef7ef00f9582f024efba2df2521bb62742b189432b5ed2993c",
+      "rows.parquet": "567d59b0f921815822cf0de49ad908aa9ade9d3cc57c03481dd6325fe6b7a76d"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "8c105bac487711cba97f6269a01f3293de020bbf9598f28f03b6b1a5eff00fbd",
+    "operation": "score",
+    "version": "1",
+    "parameters": {
+      "alpha": {
+        "class": "galactus.ops.AlphaRatio",
+        "state": {
+          "version": "1"
+        }
+      },
+      "words": {
+        "class": "galactus.ops.WordCount",
+        "state": {
+          "version": "1"
+        }
+      }
+    },
+    "inputs": [
+      "b21e3af425b7b7cfa367e4bdd9dccb05a36780af5e38bb24aa7bb592f9c62b05"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 6,
+    "stats": {
+      "dropped": 0,
+      "kept": 6,
+      "processed": 6,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "be0892f8edc42b37da263336999960b44d91793d2c27fd3a287e1d582129772f",
+      "rows.parquet": "a423368499446fc47b07618c03348b57d38e116c73b7dd1c4bbf3481a78133e2"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "744b24b8c1a8623cb73489adf8f512f82510c135a6e8187bbb6f197801babc79",
+    "operation": "select",
+    "version": "1",
+    "parameters": {
+      "where": "words >= 2 and alpha >= 0.2"
+    },
+    "inputs": [
+      "8c105bac487711cba97f6269a01f3293de020bbf9598f28f03b6b1a5eff00fbd"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 4,
+    "stats": {
+      "dropped": 2,
+      "kept": 4,
+      "processed": 6,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "475143bb957fe77fd78f6bdbc9148595833224d4c2379c61ecf044bd4d53aed3",
+      "rows.parquet": "a97d5bafea128990ba681aa4023e481ad8b2bc0fab2a4aeba97bf2a8467ed837"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d",
+    "operation": "decontaminate",
+    "version": "1",
+    "parameters": {
+      "benchmarks": [
+        [
+          "/workspace/scratch/6ab5d7b35eec/galactus/examples/benchmark.txt",
+          "8998ae9974829143dc6b8ad89397f4f84fdb24dba7bc2127c5ef3bb1a86e8eed"
+        ]
+      ],
+      "ngram": 5
+    },
+    "inputs": [
+      "744b24b8c1a8623cb73489adf8f512f82510c135a6e8187bbb6f197801babc79"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 3,
+    "stats": {
+      "dropped": 1,
+      "kept": 3,
+      "processed": 4,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "34c74ed501faff0069a34547f7089af0854283944f4852ea504379fac266350b",
+      "rows.parquet": "9130af70c4662907d3be3e21769bd48cf39caddcc6ba6e61fe047065d25b169d"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "5e20f9d965647f61a38308ba3feac687a8b018f7b040fdc8e0f31c6cb007b216",
+    "operation": "mix",
+    "version": "1",
+    "parameters": {
+      "seed": 0,
+      "weights": [
+        1.0
+      ]
+    },
+    "inputs": [
+      "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 3,
+    "stats": {
+      "dropped": 0,
+      "kept": 3,
+      "processed": 3,
+      "tokens": 0
+    },
+    "checksums": {
+      "decisions.parquet": "7ea6e18928e70bc1713a35ff70600cf4456e332003bd59577d3dbd7b1dffa0ea",
+      "rows.parquet": "679d2f61bc54e2323868c1ff8d8825a2ad2ff7b2a5bc36df79d55d3faaaccb94"
+    },
+    "tokenized": false,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "904c1cf2c5e9a7040fbfdb950f135ce15cd6ee6d52b870e11b0c7638f38a63b1",
+    "operation": "train_tokenizer",
+    "version": "1",
+    "parameters": {
+      "max_train_bytes": 1000000,
+      "min_frequency": 2,
+      "vocab_size": 280
+    },
+    "inputs": [
+      "5e20f9d965647f61a38308ba3feac687a8b018f7b040fdc8e0f31c6cb007b216"
+    ],
+    "kind": "tokenizer",
+    "backend": "reference",
+    "count": 280,
+    "stats": {},
+    "checksums": {
+      "tokenizer.json": "ac6da3b21bad609a501f2f03020677dd40afc2a23705da7db84316f23c809c46"
+    },
+    "tokenized": null,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "0a5dee458afc06102e9a743d692a3306dca849014de911bfd7bb2d08adf0be68",
+    "operation": "tokenize",
+    "version": "1",
+    "parameters": {},
+    "inputs": [
+      "5e20f9d965647f61a38308ba3feac687a8b018f7b040fdc8e0f31c6cb007b216",
+      "904c1cf2c5e9a7040fbfdb950f135ce15cd6ee6d52b870e11b0c7638f38a63b1"
+    ],
+    "kind": "dataset",
+    "backend": "reference",
+    "count": 3,
+    "stats": {
+      "dropped": 0,
+      "kept": 3,
+      "processed": 3,
+      "tokens": 333
+    },
+    "checksums": {
+      "decisions.parquet": "5fa64fc1ff93de59498576312f6613db4e4317adec946cc94a50ba472ea06a47",
+      "rows.parquet": "b4a56ec6305e371715282421ea2890942a13e39aba4ad0a19d463075cb657d20"
+    },
+    "tokenized": true,
+    "sequence_length": null,
+    "padding_tokens": null,
+    "discarded_tail_tokens": null
+  },
+  {
+    "id": "21b87ef717ba63df3611a70ad767dfb4726765996a6b250ffac5e7b407c2f6a9",
+    "operation": "pack",
+    "version": "1",
+    "parameters": {
+      "add_eos": true,
+      "drop_remainder": false,
+      "sequence_length": 32
+    },
+    "inputs": [
+      "0a5dee458afc06102e9a743d692a3306dca849014de911bfd7bb2d08adf0be68",
+      "904c1cf2c5e9a7040fbfdb950f135ce15cd6ee6d52b870e11b0c7638f38a63b1"
+    ],
+    "kind": "shards",
+    "backend": "reference",
+    "count": 11,
+    "stats": {
+      "sequences": 11,
+      "tokens": 336
+    },
+    "checksums": {
+      "rows.parquet": "03e83f28b94b054e72f6484d22a8874a476ae3e56f2c1f570dd45fc2ca480c96",
+      "segments.parquet": "973895dc518dcf1a553927df282260a7f66241ff4dcf1ca21baa99040376df1b"
+    },
+    "tokenized": null,
+    "sequence_length": 32,
+    "padding_tokens": 16,
+    "discarded_tail_tokens": 0
+  }
+]

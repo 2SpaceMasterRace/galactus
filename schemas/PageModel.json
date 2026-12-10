@@ -1,0 +1,38 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "description": "Bounded generic analytical page; event messages remain fully discriminated.",
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "next_offset": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next Offset"
+    },
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "items",
+    "offset",
+    "next_offset"
+  ],
+  "title": "PageModel",
+  "type": "object"
+}

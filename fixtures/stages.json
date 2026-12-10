@@ -1,0 +1,172 @@
+[
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "9f6680904fdc8a13b91ca8b2bbe4da6d4f5576d356127f3b21522ed305be2a85",
+    "operation": "ingest",
+    "stats": {
+      "processed": 7,
+      "kept": 7,
+      "dropped": 0,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.0010298869999587623,
+      "cache_hit": true,
+      "rss_bytes": 137695232,
+      "cpu_seconds": 0.6943779999999999
+    },
+    "ordinal": 1
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "bcc44efbb7f74613f4e1fd175a9448c4475adfbea6b7c800610d214d9ad83aa9",
+    "operation": "exact_dedup",
+    "stats": {
+      "processed": 7,
+      "kept": 6,
+      "dropped": 1,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.0011085800000500967,
+      "cache_hit": true,
+      "rss_bytes": 137695232,
+      "cpu_seconds": 0.7071609999999999
+    },
+    "ordinal": 2
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "b21e3af425b7b7cfa367e4bdd9dccb05a36780af5e38bb24aa7bb592f9c62b05",
+    "operation": "dedup",
+    "stats": {
+      "processed": 6,
+      "kept": 6,
+      "dropped": 0,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.001163911999924494,
+      "cache_hit": true,
+      "rss_bytes": 137957376,
+      "cpu_seconds": 0.7207479999999999
+    },
+    "ordinal": 3
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "8c105bac487711cba97f6269a01f3293de020bbf9598f28f03b6b1a5eff00fbd",
+    "operation": "score",
+    "stats": {
+      "processed": 6,
+      "kept": 6,
+      "dropped": 0,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.0018668380000690377,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.7328299999999999
+    },
+    "ordinal": 4
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "744b24b8c1a8623cb73489adf8f512f82510c135a6e8187bbb6f197801babc79",
+    "operation": "select",
+    "stats": {
+      "processed": 6,
+      "kept": 4,
+      "dropped": 2,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.0012795300000334464,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.7449969999999999
+    },
+    "ordinal": 5
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "dcb65d5aa8746c1b7c10af5460b7f813d1854d80958d039459d61bc492386e3d",
+    "operation": "decontaminate",
+    "stats": {
+      "processed": 4,
+      "kept": 3,
+      "dropped": 1,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.001047986999992645,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.755838
+    },
+    "ordinal": 6
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "5e20f9d965647f61a38308ba3feac687a8b018f7b040fdc8e0f31c6cb007b216",
+    "operation": "mix",
+    "stats": {
+      "processed": 3,
+      "kept": 3,
+      "dropped": 0,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.001028211000061674,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.7671779999999999
+    },
+    "ordinal": 7
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "904c1cf2c5e9a7040fbfdb950f135ce15cd6ee6d52b870e11b0c7638f38a63b1",
+    "operation": "train_tokenizer",
+    "stats": {
+      "processed": 0,
+      "kept": 0,
+      "dropped": 0,
+      "tokens": 0,
+      "sequences": 0,
+      "elapsed_seconds": 0.0011926239999411337,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.777366
+    },
+    "ordinal": 8
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "0a5dee458afc06102e9a743d692a3306dca849014de911bfd7bb2d08adf0be68",
+    "operation": "tokenize",
+    "stats": {
+      "processed": 3,
+      "kept": 3,
+      "dropped": 0,
+      "tokens": 333,
+      "sequences": 0,
+      "elapsed_seconds": 0.0009746489999997721,
+      "cache_hit": true,
+      "rss_bytes": 138088448,
+      "cpu_seconds": 0.7874699999999999
+    },
+    "ordinal": 9
+  },
+  {
+    "run_id": "5242ffb7df0648c1b8560ffde2ce2948",
+    "artifact_id": "21b87ef717ba63df3611a70ad767dfb4726765996a6b250ffac5e7b407c2f6a9",
+    "operation": "pack",
+    "stats": {
+      "processed": 0,
+      "kept": 0,
+      "dropped": 0,
+      "tokens": 336,
+      "sequences": 11,
+      "elapsed_seconds": 0.0019829679999929795,
+      "cache_hit": true,
+      "rss_bytes": 138219520,
+      "cpu_seconds": 0.801236
+    },
+    "ordinal": 10
+  }
+]
