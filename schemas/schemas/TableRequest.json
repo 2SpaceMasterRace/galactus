@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "description": "Safe draft WebSocket paging request; this is not the Perspective protocol.",
+  "properties": {
+    "artifact_id": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "limit": {
+      "default": 100,
+      "maximum": 500,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Offset",
+      "type": "integer"
+    },
+    "row_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Row Id"
+    },
+    "table": {
+      "default": "documents",
+      "enum": [
+        "documents",
+        "decisions",
+        "segments"
+      ],
+      "title": "Table",
+      "type": "string"
+    }
+  },
+  "required": [
+    "artifact_id"
+  ],
+  "title": "TableRequest",
+  "type": "object"
+}

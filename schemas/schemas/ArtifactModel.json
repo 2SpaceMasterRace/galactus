@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "additionalProperties": false,
+  "description": "Artifact metadata; parameters vary by operation and are JSON values.",
+  "properties": {
+    "backend": {
+      "enum": [
+        "reference",
+        "rust"
+      ],
+      "title": "Backend",
+      "type": "string"
+    },
+    "checksums": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Checksums",
+      "type": "object"
+    },
+    "count": {
+      "title": "Count",
+      "type": "integer"
+    },
+    "discarded_tail_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Discarded Tail Tokens"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "inputs": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Inputs",
+      "type": "array"
+    },
+    "kind": {
+      "enum": [
+        "dataset",
+        "tokenizer",
+        "shards"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "operation": {
+      "title": "Operation",
+      "type": "string"
+    },
+    "padding_tokens": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Padding Tokens"
+    },
+    "parameters": {
+      "$ref": "#/$defs/JsonValue"
+    },
+    "sequence_length": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sequence Length"
+    },
+    "stats": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Stats",
+      "type": "object"
+    },
+    "tokenized": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Tokenized"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "operation",
+    "version",
+    "parameters",
+    "inputs",
+    "kind",
+    "backend",
+    "count",
+    "stats",
+    "checksums"
+  ],
+  "title": "ArtifactModel",
+  "type": "object"
+}

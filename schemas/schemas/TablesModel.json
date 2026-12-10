@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "description": "Artifact-scoped table names and compatible transport endpoints.",
+  "properties": {
+    "mosaic_url": {
+      "title": "Mosaic Url",
+      "type": "string"
+    },
+    "perspective_url": {
+      "title": "Perspective Url",
+      "type": "string"
+    },
+    "perspective_version": {
+      "default": "5.12.0",
+      "title": "Perspective Version",
+      "type": "string"
+    },
+    "tables": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tables",
+      "type": "array"
+    }
+  },
+  "required": [
+    "tables",
+    "perspective_url",
+    "mosaic_url"
+  ],
+  "title": "TablesModel",
+  "type": "object"
+}
