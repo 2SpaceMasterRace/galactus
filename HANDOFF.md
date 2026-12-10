@@ -1,29 +1,49 @@
-# Python handoff — 0.1.0a2
+# Python backend handoff
 
-The Rust teammate owns native connection and CI/CD setup. No remote repository was
-modified or pushed. The TypeScript frontend remains teammate-owned.
+This branch adds the Python reference pipeline, storage, lineage, API transports,
+tests, schemas, examples and benchmark validation to the shared repository.
+The Rust and TypeScript implementations remain teammate-owned.
 
-Start with README.md, then docs/integration.md. The contracts remain proposals in
-docs/rfcs/0001-contracts.md and 0002-analytics-integration.md. Do not present them
-as approved interfaces until both teammates agree.
+## Source checks
 
-- Python entry points: `python/galactus/client.py`, `_core.pyi`, `server/app.py`.
-- Frontend handoff: schemas/, fixtures/, real Perspective WebSocket, Mosaic HTTP
-  JSON/Arrow, SSE replay, metric samples and optional `serve --web-dir` build hosting.
-- Native handoff: ABI_VERSION and five exports in `_core.pyi`; exact parity tests in
-  tests/integration/test_native.py. No Rust core or native wheel included.
-- CI inputs: uv.lock, pyproject.toml checks, scripts/export_schemas.py --check,
-  scripts/check_negative_types.py, tests/, docs build. CI configuration belongs to
-  the teammate; no tokens, workflow files or deployment settings were invented.
-- Verification: evidence/validation-summary.json, tests.txt, redis-integration.txt,
-  server-smoke.txt, scale.json. Keep the explicit integration skips visible.
+Run from the repository root with uv 0.13.13 and Python 3.15.2:
 
-Still separate from this update: native parity/Arrow ownership/GIL release testing,
-actual frontend end-to-end checks, full-stack free-threaded compatibility, isolated
-competitor benchmarks, remote/S3 inputs, and the remaining documentation/release
-requirements listed in docs/implementation-report.md. No production readiness or
-speedup over competitors is claimed.
+```sh
+uv sync --locked --no-install-project
+uv run --no-sync ruff format --check
+uv run --no-sync ruff check
+uv run --no-sync ty check
+PYTHONPATH=python uv run --no-sync lint-imports
+uv run --no-sync pytest --cov=galactus
+PYTHONPATH=python uv run --no-sync python examples/demo.py
+PYTHONPATH=python uv run --no-sync python scripts/export_schemas.py --check
+uv run --no-sync python scripts/check_negative_types.py
+```
 
-Competitor update: DataTrove, Dolma, Data-Juicer and NeMo Curator now pass the
-restricted filtering validation. Results and exact environment snapshots are in
-benchmarks/results/validation. Full-pipeline/native/Docker comparisons remain separate.
+The development group includes the server dependencies used by unit tests. Runtime
+server, Redis and benchmark dependencies also have optional installation extras.
+The distribution name and version remain `galactus-py` 0.1.0, matching Cargo.
+The older alpha entries in CHANGELOG.md describe the standalone prototype history.
+
+## Interfaces
+
+- SDK: `python/galactus/client.py`; `backend="reference"` explicitly selects Python.
+- Native adapter: `_backend.py` loads the extension and validates the proposed ABI.
+- Native signatures: `_core.pyi`; parity test: `tests/integration/test_native.py`.
+- Recipe models: `recipes.py`; the original `recipe.py` imports remain compatible.
+- HTTP models: `server/models.py`; contracts: `schemas/` and `fixtures/`.
+- Frontend connection instructions: `docs/integration.md`.
+
+The shared Cargo workspace and build configuration exist, but the extension currently
+exports no pipeline operations. Native comparisons, Arrow ownership/GIL tests and
+frontend end-to-end validation remain pending. An importable wheel is not proof of
+native pipeline parity. Do not mark those checks complete based on a skipped job.
+
+The RFCs remain proposals until reviewed by the component owners. Remote/S3 inputs,
+full-stack free-threaded validation and full-pipeline competitor benchmarks are not
+complete. The benchmark report in `benchmarks/results/validation/REPORT.md` covers
+only the restricted nonempty-document filtering adapters, not native speedups.
+
+Historical standalone evidence is described in `docs/implementation-report.md`;
+its `evidence/` references belong to the earlier standalone archive. Use fresh CI
+results for this repository branch rather than treating that evidence as a new run.

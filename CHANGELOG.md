@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 — repository integration
+
+- Align the Python package with the shared Cargo release and CI checks.
+
 ## 0.1.0a2
 
 - Connect real Perspective binary WebSockets to artifact-scoped DuckDB virtual tables.

@@ -4,6 +4,21 @@ version = "0.1.0"
 description = "Build pretraining datasets and track their lineage"
 requires-python = ">=3.15"
 license = "MIT"
+dependencies = [
+    "attrs>=26.1", "cattrs>=26.2", "pydantic>=2.14,<3",
+    "pyarrow>=26", "duckdb>=2", "typer>=0.29",
+]
+
+[project.optional-dependencies]
+server = [
+    "fastapi>=0.165", "sse-starlette>=3.7", "uvicorn>=0.38",
+    "perspective-python==5.12.0", "sqlglot==30.38.0", "websockets>=15",
+]
+redis = ["redis>=8"]
+bench = ["psutil>=7"]
+
+[project.scripts]
+galactus = "galactus.cli:app"
 
 [build-system]
 requires = ["maturin==1.16.0"]
@@ -16,6 +31,12 @@ dev = [
     "pytest==9.2.0",
     "ruff==0.17.6",
     "ty==1.3.0",
+    "fastapi>=0.165", "sse-starlette>=3.7", "uvicorn>=0.38",
+    "perspective-python==5.12.0", "sqlglot==30.38.0", "websockets>=15",
+    "redis>=8", "psutil>=7", "httpx>=0.29", "httpx2>=2.18",
+    "pytest-cov>=7", "pytest-codspeed>=5",
+    "sybil>=10", "sphinx>=9", "furo", "myst-parser", "sphinx-autodoc-typehints",
+    "testcontainers[redis,minio]", "pytest-memray; sys_platform == 'linux'",
 ]
 
 [tool.uv]
@@ -75,4 +96,19 @@ ignore_imports = ["galactus.recipes -> pydantic", "galactus.server.models -> pyd
 unmatched_ignore_imports_alerting = "none"
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests/unit", "tests/tidy"]
+pythonpath = ["python"]
+filterwarnings = ["error"]
+markers = [
+    "integration: external service or native binding",
+    "limit_memory: pytest-memray budget",
+    "benchmark: measured performance",
+]
+
+[tool.coverage.run]
+source = ["galactus"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 85
