@@ -1,5 +1,5 @@
 [project]
-name = "galactus"
+name = "galactus-py"
 version = "0.1.0"
 description = "Build pretraining datasets and track their lineage"
 requires-python = ">=3.15"
