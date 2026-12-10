@@ -12,7 +12,9 @@ __all__: list[str] = []
 def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "images", type=Path, help="JSON object: toolkit name -> locally built image digest"
+        "images",
+        type=Path,
+        help="JSON object: toolkit name -> locally built image digest",
     )
     parser.add_argument("--count", type=int, default=10000)
     parser.add_argument("--repeats", type=int, default=5)
@@ -62,7 +64,9 @@ def _main() -> None:
         if expected_hash is None:
             expected_hash = report["output_sha256"]
         if report["output_sha256"] != expected_hash:
-            raise SystemExit("cross-engine correctness mismatch; do not compare throughput")
+            raise SystemExit(
+                "cross-engine correctness mismatch; do not compare throughput"
+            )
         (destination / f"{engine}.json").write_text(json.dumps(report, indent=2))
 
 

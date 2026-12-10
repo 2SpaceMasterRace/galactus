@@ -32,7 +32,12 @@ def _adapter(engine: str) -> Callable[[tuple[str, ...]], tuple[bool, ...]]:
         def galactus(texts: tuple[str, ...]) -> tuple[bool, ...]:
             return tuple(
                 bool(
-                    scorer(data.Document(id=data.DocId(str(i)), text=text, source="benchmark")) > 0
+                    scorer(
+                        data.Document(
+                            id=data.DocId(str(i)), text=text, source="benchmark"
+                        )
+                    )
+                    > 0
                 )
                 for i, text in enumerate(texts)
             )
@@ -58,7 +63,9 @@ def _adapter(engine: str) -> Callable[[tuple[str, ...]], tuple[bool, ...]]:
         def dolma(texts: tuple[str, ...]) -> tuple[bool, ...]:
             return tuple(
                 bool(
-                    dolma_scorer.predict(data.Document(source="benchmark", id=str(i), text=text))
+                    dolma_scorer.predict(
+                        data.Document(source="benchmark", id=str(i), text=text)
+                    )
                     .spans[0]
                     .score
                     > 0
@@ -76,7 +83,9 @@ def _adapter(engine: str) -> Callable[[tuple[str, ...]], tuple[bool, ...]]:
             batch = {"text": list(texts), constants.Fields.stats: [{} for _ in texts]}
             return tuple(
                 bool(value)
-                for value in selector.process_batched(selector.compute_stats_batched(batch))
+                for value in selector.process_batched(
+                    selector.compute_stats_batched(batch)
+                )
             )
 
         return juicer
@@ -86,7 +95,8 @@ def _adapter(engine: str) -> Callable[[tuple[str, ...]], tuple[bool, ...]]:
 
         def nemo(texts: tuple[str, ...]) -> tuple[bool, ...]:
             return tuple(
-                bool(selector.keep_document(selector.score_document(text))) for text in texts
+                bool(selector.keep_document(selector.score_document(text)))
+                for text in texts
             )
 
         return nemo
@@ -97,7 +107,13 @@ def _main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "engine",
-        choices=("galactus-reference", "datatrove", "dolma", "data-juicer", "nemo-curator"),
+        choices=(
+            "galactus-reference",
+            "datatrove",
+            "dolma",
+            "data-juicer",
+            "nemo-curator",
+        ),
     )
     parser.add_argument("input", type=Path)
     parser.add_argument("--repeats", type=int, default=5)

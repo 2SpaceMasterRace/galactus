@@ -24,7 +24,9 @@ def _packages(python: Path) -> dict[str, str]:
         "-c",
         'import importlib.metadata,json; print(json.dumps({d.metadata["Name"]:d.version for d in importlib.metadata.distributions()}))',
     ]
-    return cast("dict[str, str]", json.loads(subprocess.check_output(command, text=True)))
+    return cast(
+        "dict[str, str]", json.loads(subprocess.check_output(command, text=True))
+    )
 
 
 def _main() -> None:
@@ -47,7 +49,16 @@ def _main() -> None:
     destination.mkdir(parents=True, exist_ok=True)
     inputs = {
         "empty": [],
-        "edges": ["", "a", "0", "A Z", "123 456", "x" * 10000, "repeat text", "repeat text"],
+        "edges": [
+            "",
+            "a",
+            "0",
+            "A Z",
+            "123 456",
+            "x" * 10000,
+            "repeat text",
+            "repeat text",
+        ],
         "main": [
             ""
             if i % 7 == 0
@@ -61,11 +72,20 @@ def _main() -> None:
     }
     for name, texts in inputs.items():
         (destination / f"{name}.jsonl").write_text(
-            "".join(json.dumps({"id": str(i), "text": t}) + "\n" for i, t in enumerate(texts))
+            "".join(
+                json.dumps({"id": str(i), "text": t}) + "\n"
+                for i, t in enumerate(texts)
+            )
         )
     cpu = min(os.sched_getaffinity(0))
     reports = []
-    for engine in ("galactus-reference", "datatrove", "dolma", "data-juicer", "nemo-curator"):
+    for engine in (
+        "galactus-reference",
+        "datatrove",
+        "dolma",
+        "data-juicer",
+        "nemo-curator",
+    ):
         python = root / (
             ".venv/bin/python"
             if engine == "galactus-reference"
@@ -78,7 +98,7 @@ def _main() -> None:
                 for name, version in sorted(before.items(), key=lambda x: x[0].lower())
             )
         )
-        for fixture in inputs:
+        for fixture, fixture_rows in inputs.items():
             env = dict(
                 os.environ,
                 OMP_NUM_THREADS="1",
@@ -88,7 +108,9 @@ def _main() -> None:
                 TOKENIZERS_PARALLELISM="false",
                 HF_HUB_OFFLINE="1",
                 HF_DATASETS_OFFLINE="1",
-                PYTHONPATH=str(root / "python") if engine == "galactus-reference" else "",
+                PYTHONPATH=str(root / "python")
+                if engine == "galactus-reference"
+                else "",
                 GALACTUS_BENCH_ISOLATION="separate venv; Linux user/network namespace; one CPU affinity; no Docker image",
             )
             command = [
@@ -109,10 +131,19 @@ def _main() -> None:
                 "1",
             ]
             completed = subprocess.run(
-                command, capture_output=True, text=True, env=env, timeout=180, check=False
+                command,
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=180,
+                check=False,
             )
-            (destination / f"{engine}.{fixture}.stderr.log").write_text(completed.stderr)
-            (destination / f"{engine}.{fixture}.stdout.log").write_text(completed.stdout)
+            (destination / f"{engine}.{fixture}.stderr.log").write_text(
+                completed.stderr
+            )
+            (destination / f"{engine}.{fixture}.stdout.log").write_text(
+                completed.stdout
+            )
             report: dict[str, object] = {
                 "engine": engine,
                 "fixture": fixture,
@@ -122,11 +153,11 @@ def _main() -> None:
             if completed.returncode == 0:
                 report.update(json.loads(completed.stdout.splitlines()[-1]))
                 report["status"] = "passed"
-                data = inputs[fixture]
+                data = fixture_rows
                 expected_hash = hashlib.sha256(bytes(bool(t) for t in data)).hexdigest()
-                if report["output_sha256"] != expected_hash or report["input_documents"] != len(
-                    data
-                ):
+                if report["output_sha256"] != expected_hash or report[
+                    "input_documents"
+                ] != len(data):
                     raise RuntimeError(f"{engine} cross-engine oracle check failed")
             (destination / f"{engine}.{fixture}.json").write_text(
                 json.dumps(report, indent=2) + "\n"
@@ -162,7 +193,9 @@ def _main() -> None:
     (destination / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     failed = [r for r in reports if r["status"] != "passed"]
     if failed:
-        raise SystemExit(f"{len(failed)} validation cases failed; see individual reports")
+        raise SystemExit(
+            f"{len(failed)} validation cases failed; see individual reports"
+        )
 
 
 if __name__ == "__main__":
