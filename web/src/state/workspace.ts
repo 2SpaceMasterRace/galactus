@@ -12,7 +12,7 @@ const initial: Snapshot = {
 };
 
 /** The latest snapshot of the event feed. Kept alive: the shell always shows it. */
-export const snapshotAtom = Atom.keepAlive(appRuntime.atom(workspaceFeed));
+const snapshotAtom = Atom.keepAlive(appRuntime.atom(workspaceFeed));
 
 const latest = Atom.make((get): Snapshot =>
   AsyncResult.getOrElse(get(snapshotAtom), () => initial),

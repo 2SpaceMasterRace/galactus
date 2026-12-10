@@ -84,7 +84,7 @@ type Target =
   | { readonly _tag: "Alias" };
 
 /** Classify an import specifier relative to the importing file. */
-export function classifyImport(filename: string, specifier: string): Target {
+function classifyImport(filename: string, specifier: string): Target {
   if (specifier.startsWith(".")) {
     return { _tag: "Internal", parts: sourceParts(resolve(dirname(filename), specifier)) };
   }

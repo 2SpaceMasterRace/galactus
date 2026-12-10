@@ -14,3 +14,12 @@ export const focusedRunAtom = Atom.make((get): Run | undefined => {
   if (selected !== undefined) return findRun(workspace, selected);
   return workspace.runs.at(-1);
 });
+
+/** The runs selected in the URL that exist in the workspace, in selection order. */
+export const selectedRunsAtom = Atom.make((get): ReadonlyArray<Run> => {
+  const workspace = get(workspaceAtom);
+  return get(routeAtom).runs.flatMap((id) => {
+    const run = findRun(workspace, id);
+    return run === undefined ? [] : [run];
+  });
+});

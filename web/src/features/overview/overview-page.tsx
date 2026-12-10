@@ -192,8 +192,26 @@ function SystemPanels(props: { readonly run: Run; readonly slot: number }) {
   const cpu = createMemo(() => [props.run.system.map((point) => point.cpuPercent)]);
   const rss = createMemo(() => [props.run.system.map((point) => point.rss)]);
   const series = () => [{ label: props.run.id, slot: props.slot }];
+  const throughput = createMemo(() => ({
+    x: props.run.throughput.map((point) => point.at / 1000),
+    y: props.run.throughput.map((point) => point.docsPerSecond),
+  }));
   return (
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="grid gap-6 md:grid-cols-3">
+      <Panel
+        title="Throughput"
+        aside={<span class="text-xs text-ink-muted">docs/s, all stages</span>}
+      >
+        <Show when={throughput().x.length > 1} fallback={<NoSamples />}>
+          <TimeSeries
+            title={`Throughput of ${props.run.id}`}
+            series={series()}
+            x={throughput().x}
+            y={[throughput().y]}
+            format={formatCount}
+          />
+        </Show>
+      </Panel>
       <Panel title="CPU" aside={<span class="text-xs text-ink-muted">% of one core</span>}>
         <Show when={x().length > 1} fallback={<NoSamples />}>
           <TimeSeries
@@ -225,7 +243,8 @@ function SystemPanels(props: { readonly run: Run; readonly slot: number }) {
 function NoSamples() {
   return (
     <p class="font-serif text-sm text-ink-muted">
-      The run reports CPU and memory once a second; samples appear here after the first two.
+      The run reports progress and machine use about once a second; a line appears here after the
+      first two reports.
     </p>
   );
 }

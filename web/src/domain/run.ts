@@ -3,7 +3,7 @@ import type { ArtifactId, Bytes, Count, Instant, Millis, RunId, Seq } from "./id
 import type { RunEvent } from "./run-event.ts";
 import type { Stage } from "./stage.ts";
 
-export type StageCounts = {
+type StageCounts = {
   readonly docsIn: Count;
   readonly docsOut: Count;
   readonly elapsed: Millis;
@@ -25,15 +25,22 @@ export type StageState =
       readonly artifact: ArtifactId;
     };
 
-export type RunStatus =
+type RunStatus =
   | { readonly _tag: "Running" }
   | { readonly _tag: "Succeeded"; readonly at: Instant }
   | { readonly _tag: "Failed"; readonly at: Instant; readonly message: string };
 
-export type SystemPoint = {
+type SystemPoint = {
   readonly at: Instant;
   readonly cpuPercent: number;
   readonly rss: Bytes;
+};
+
+/** Documents a stage took in per second, measured between two consecutive reports. */
+type ThroughputPoint = {
+  readonly at: Instant;
+  readonly stage: Stage;
+  readonly docsPerSecond: number;
 };
 
 export type Run = {
@@ -45,6 +52,8 @@ export type Run = {
   readonly status: RunStatus;
   /** Most recent samples, oldest first; capped at `systemHistory`. */
   readonly system: ReadonlyArray<SystemPoint>;
+  /** Most recent throughput measurements, oldest first; capped at `systemHistory`. */
+  readonly throughput: ReadonlyArray<ThroughputPoint>;
 };
 
 /**
@@ -52,7 +61,7 @@ export type Run = {
  * ten minutes, which is what the overview panels show; older history comes
  * from a query, not from the stream.
  */
-export const systemHistory = 600;
+const systemHistory = 600;
 
 /** All runs seen on the stream, in the order they started. */
 export type Workspace = {
@@ -69,13 +78,42 @@ const updateStage = (
 ): ReadonlyArray<StageState> =>
   run.stages.map((state) => (state.stage === stage ? f(state) : state));
 
+const countsOf = (state: StageState | undefined): StageCounts | undefined =>
+  state === undefined || Predicate.isTagged(state, "Pending") ? undefined : state.counts;
+
+/**
+ * Append the rate implied by a stage's new cumulative counts. Counts are
+ * cumulative, so the rate is the change since the stage's previous report;
+ * a report with no elapsed time adds no point instead of an infinite rate.
+ */
+const recordThroughput = (
+  run: Run,
+  stage: Stage,
+  next: StageCounts,
+  at: Instant,
+): ReadonlyArray<ThroughputPoint> => {
+  const previous = countsOf(run.stages.find((state) => state.stage === stage));
+  const docs = next.docsIn - (previous?.docsIn ?? 0);
+  const ms = next.elapsed - (previous?.elapsed ?? 0);
+  if (ms <= 0 || docs < 0) return run.throughput;
+  return [...run.throughput, { at, stage, docsPerSecond: (docs * 1000) / ms }].slice(
+    -systemHistory,
+  );
+};
+
 /** Apply one event to a run. Events for a stage the run did not declare are ignored. */
-export const applyToRun = (run: Run, event: Exclude<RunEvent, { _tag: "RunStarted" }>): Run => {
+const applyToRun = (run: Run, event: Exclude<RunEvent, { _tag: "RunStarted" }>): Run => {
   const touched = { ...run, lastEventAt: event.at };
   return Match.value(event).pipe(
     Match.tagsExhaustive({
       StageProgressed: (event): Run => ({
         ...touched,
+        throughput: Predicate.isTagged(
+          run.stages.find((state) => state.stage === event.stage) ?? { _tag: "Pending" },
+          "Done",
+        )
+          ? run.throughput
+          : recordThroughput(run, event.stage, event, event.at),
         stages: updateStage(run, event.stage, (state) =>
           // A late progress event never reopens a finished stage.
           Predicate.isTagged(state, "Done")
@@ -90,6 +128,7 @@ export const applyToRun = (run: Run, event: Exclude<RunEvent, { _tag: "RunStarte
       }),
       StageFinished: (event): Run => ({
         ...touched,
+        throughput: recordThroughput(run, event.stage, event, event.at),
         stages: updateStage(run, event.stage, () => ({
           _tag: "Done",
           stage: event.stage,
@@ -121,6 +160,7 @@ const startRun = (event: Extract<RunEvent, { _tag: "RunStarted" }>): Run => ({
   stages: event.stages.map((stage) => ({ _tag: "Pending", stage })),
   status: { _tag: "Running" },
   system: [],
+  throughput: [],
 });
 
 /**

@@ -44,10 +44,3 @@ export const funnelOf = (run: Run): ReadonlyArray<FunnelRow> => {
     };
   });
 };
-
-/** Documents removed by the stages so far, as a share of the input. */
-export const removedShare = (rows: ReadonlyArray<FunnelRow>): number | undefined => {
-  const measured = rows.filter((row) => Predicate.isTagged(row, "Measured"));
-  const last = measured.at(-1);
-  return last === undefined ? undefined : 1 - last.share;
-};

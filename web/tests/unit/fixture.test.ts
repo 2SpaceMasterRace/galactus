@@ -7,11 +7,13 @@ import { applyEvent, emptyWorkspace } from "../../src/domain/run.ts";
 import { classifyArrival } from "../../src/domain/sequence.ts";
 import { decodeEvent } from "../../src/services/wire-event.ts";
 
-const lines = readFileSync(new URL("../fixtures/synthetic/events.jsonl", import.meta.url), "utf8")
-  .split("\n")
-  .filter((line) => line.length > 0);
+const read = (name: string) =>
+  readFileSync(new URL(`../fixtures/${name}/events.jsonl`, import.meta.url), "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0);
 
-describe("synthetic fixture", () => {
+describe.each(["synthetic", "stress"])("%s fixture", (name) => {
+  const lines = read(name);
   const events = lines.map((line) => Effect.runSync(decodeEvent(line)));
 
   it("decodes every line against the contract in schemas/", () => {
@@ -28,11 +30,13 @@ describe("synthetic fixture", () => {
 
   it("keeps finished funnels non-increasing", () => {
     const workspace = events.reduce(applyEvent, emptyWorkspace);
-    expect(workspace.runs.map((run) => run.status._tag)).toEqual([
-      "Succeeded",
-      "Failed",
-      "Running",
-    ]);
+    if (name === "synthetic") {
+      expect(workspace.runs.map((run) => run.status._tag)).toEqual([
+        "Succeeded",
+        "Failed",
+        "Running",
+      ]);
+    }
     for (const run of workspace.runs) {
       const kept = funnelOf(run).flatMap((row) =>
         row._tag === "Measured" && row.done ? [row.kept] : [],

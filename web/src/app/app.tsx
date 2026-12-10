@@ -31,7 +31,8 @@ export function App() {
     <div class="grid h-dvh grid-cols-[16rem_1fr] grid-rows-[auto_1fr]">
       <TopBar />
       <RunsRail />
-      <main class="min-w-0 overflow-y-auto px-8 py-6">
+      {/* Focusable so keyboard users can scroll a long page (WCAG 2.1.1). */}
+      <main tabindex={0} class="min-w-0 overflow-y-auto px-8 py-6">
         <Errored
           fallback={(error, reset) => (
             <Notice tone="danger" title="This page hit a bug">

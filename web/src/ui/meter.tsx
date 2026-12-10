@@ -7,6 +7,8 @@ export function Meter(props: {
   readonly value: number;
   readonly label: string;
   readonly tone?: "accent" | "muted";
+  /** Use categorical palette colour --run-N instead of the tone; for bars that stand for one series. */
+  readonly colorSlot?: number;
 }) {
   const clamped = () => Math.max(0, Math.min(1, props.value));
   return (
@@ -21,7 +23,13 @@ export function Meter(props: {
       <div
         class={props.tone === "muted" ? "h-full bg-ink-muted/60" : "h-full bg-accent"}
         // Grows on change; 180 ms ease-out, interrupted by the next update.
-        style={{ width: `${clamped() * 100}%`, transition: "width 180ms ease-out" }}
+        style={{
+          width: `${clamped() * 100}%`,
+          transition: "width 180ms ease-out",
+          ...(props.colorSlot === undefined
+            ? {}
+            : { "background-color": `var(--run-${props.colorSlot})` }),
+        }}
       />
     </div>
   );

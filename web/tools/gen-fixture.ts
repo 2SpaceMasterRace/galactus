@@ -1,5 +1,6 @@
-// Write tests/fixtures/synthetic/events.jsonl: a SYNTHETIC event log for
-// building and testing the UI without a backend.
+// Write SYNTHETIC event logs for building and testing the UI without a backend:
+//   tests/fixtures/synthetic/events.jsonl  three ordinary runs, replayed live
+//   tests/fixtures/stress/events.jsonl     worst-case data for break-ui tests
 //
 // Every number in it comes from the toy model below and a fixed seed. None of
 // it is measured from a real pipeline, and nothing in it may be quoted as a
@@ -8,7 +9,8 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const target = fileURLToPath(new URL("../tests/fixtures/synthetic/events.jsonl", import.meta.url));
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`../tests/fixtures/${name}/events.jsonl`, import.meta.url));
 
 /** mulberry32: small, seedable, good enough for test data. */
 const random = (seed: number) => () => {
@@ -176,9 +178,82 @@ for (const [planIndex, plan] of plans.entries()) {
   }
 }
 
-lines.sort((a, b) => a.second - b.second || a.order - b.order);
-const out = lines.map((line, i) =>
-  JSON.stringify({ seq: i + 1, at: base + line.second * 1000, ...line.body, run_id: line.runId }),
-);
-writeFileSync(target, `${out.join("\n")}\n`);
-console.log(`wrote ${out.length} synthetic events to ${target}`);
+const write = (name: string, all: Array<Line>) => {
+  all.sort((a, b) => a.second - b.second || a.order - b.order);
+  const out = all.map((line, i) =>
+    JSON.stringify({ seq: i + 1, at: base + line.second * 1000, ...line.body, run_id: line.runId }),
+  );
+  writeFileSync(fixture(name), `${out.join("\n")}\n`);
+  console.log(`wrote ${out.length} synthetic events to ${fixture(name)}`);
+};
+
+write("synthetic", lines);
+
+// Worst cases from the frontend doc: very long and unusual names, empty runs,
+// ten-billion-document counts, stages that remove everything, many runs.
+const stress: Array<Line> = [];
+const add = (second: number, runId: string, body: Body) =>
+  stress.push({ second, order: stress.length, runId, body });
+const allStages = [...stages];
+add(0, "r-long", { type: "run_started", name: "x".repeat(200), stages: allStages });
+add(0, "r-empty", { type: "run_started", name: "started-and-never-reported", stages: allStages });
+add(0, "r-text", {
+  type: "run_started",
+  name: "<script>alert(1)</script> 数据管道 ✓ \u202Eright-to-left override",
+  stages: allStages,
+});
+add(0, "r-huge", { type: "run_started", name: "ten-billion-documents", stages: allStages });
+add(0, "r-zero", { type: "run_started", name: "filters-remove-everything", stages: allStages });
+add(0, "r-short", { type: "run_started", name: "two-stage-recipe", stages: ["extract", "pack"] });
+add(1, "r-text", {
+  type: "run_failed",
+  message: "<b>not bold</b> and a very long failure message ".repeat(8),
+});
+let huge = 10_000_000_000;
+for (const [i, stage] of allStages.entries()) {
+  const out = Math.round(huge * 0.83);
+  add(2 + i, "r-huge", {
+    type: "stage_finished",
+    stage,
+    docs_in: huge,
+    docs_out: out,
+    elapsed_ms: 36_000_000,
+    artifact_id: `${stage}.${"f".repeat(40)}`,
+  });
+  huge = out;
+}
+for (const [i, stage] of allStages.entries()) {
+  const docsIn = i <= 2 ? 1000 * (3 - i) : 0;
+  const docsOut = stage === "filters" || i > 2 ? 0 : docsIn - 1000;
+  add(2 + i, "r-zero", {
+    type: "stage_finished",
+    stage,
+    docs_in: stage === "filters" ? 1000 : docsIn,
+    docs_out: docsOut,
+    elapsed_ms: 0,
+    artifact_id: `${stage}.0000`,
+  });
+}
+add(2, "r-short", {
+  type: "stage_finished",
+  stage: "extract",
+  docs_in: 1,
+  docs_out: 1,
+  elapsed_ms: 1,
+  artifact_id: "extract.1",
+});
+add(3, "r-short", {
+  type: "stage_finished",
+  stage: "pack",
+  docs_in: 1,
+  docs_out: 1,
+  elapsed_ms: 1,
+  artifact_id: "pack.1",
+});
+add(4, "r-short", { type: "run_finished" });
+for (let i = 0; i < 60; i++) {
+  const id = `r-many-${String(i).padStart(2, "0")}`;
+  add(5, id, { type: "run_started", name: `filler run ${i}`, stages: allStages });
+  add(6, id, { type: "system_sample", cpu_percent: i, rss_bytes: i * 1_000_000 });
+}
+write("stress", stress);

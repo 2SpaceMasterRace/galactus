@@ -98,7 +98,7 @@ export function RunsRail() {
           type="search"
           aria-label="Filter runs"
           placeholder="filter runs…"
-          class="border-t border-rule bg-transparent px-3 py-2 text-sm outline-none focus:bg-paper-raised"
+          class="border-t border-rule bg-transparent px-3 py-2 text-sm focus:bg-paper-raised"
           value={filter()}
           onInput={(event) => setFilter(event.currentTarget.value)}
         />

@@ -23,7 +23,7 @@ const seqLabel = (connection: Connection) =>
   connection.lastSeq === undefined ? "" : ` · seq ${formatCount(connection.lastSeq)}`;
 
 /** One line that says where the data comes from and whether it is current. */
-export const describeConnection = (connection: Connection, source: DataSource, now: number) =>
+const describeConnection = (connection: Connection, source: DataSource, now: number) =>
   Match.value(connection).pipe(
     Match.tagsExhaustive({
       Connecting: ({ attempt }) =>

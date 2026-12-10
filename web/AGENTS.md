@@ -8,4 +8,5 @@ Read the frontend expectations doc before changing code; it is the source of tru
 - Layering is enforced by `tools/oxlint/import-boundaries.ts`; a wrong import fails lint. Features read `state/` atoms, never `services/`.
 - Branch on tagged unions with Effect `Match` or `Predicate.isTagged`; the anti-slop rules reject manual `_tag` comparisons in `src/`.
 - Browser properties: `tests/bombadil/specification.ts`, run against `pnpm run build --mode replay`.
+- Browser checks: `pnpm test:e2e` (axe, keyboard, stress, performance) and `pnpm budget:bundle`, both after a replay build. Worst-case data: `?fixture=stress`; instant replay: `?pace=0`.
 - Design corrections from review go into `DESIGN.md` as rules.

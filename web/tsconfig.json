@@ -19,5 +19,13 @@
     "types": ["node", "vite-plus/client"],
     "noEmit": true
   },
-  "include": ["src", "tests/unit", "tests/bombadil", "tools", "vite.config.ts"]
+  "include": [
+    "src",
+    "tests/unit",
+    "tests/e2e",
+    "tests/bombadil",
+    "tools",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

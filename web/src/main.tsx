@@ -9,6 +9,16 @@ import { dataSourceAtom } from "./state/data-source.ts";
 import type { DataSource } from "./state/data-source.ts";
 import { appRuntime } from "./state/runtime.ts";
 
+// Only bundled in replay builds: the glob is inside the MODE check's module graph
+// but Vite tree-shakes the loaders when MODE is not "replay".
+const fixtures =
+  import.meta.env.MODE === "replay"
+    ? import.meta.glob<string>("../tests/fixtures/*/events.jsonl", {
+        query: "?raw",
+        import: "default",
+      })
+    : {};
+
 /**
  * Pick the event source. `vp dev --mode replay` and `vp build --mode replay`
  * play the committed synthetic log; any other mode talks to galactus serve on
@@ -19,13 +29,20 @@ async function chooseSource(): Promise<{
   readonly source: DataSource;
 }> {
   if (import.meta.env.MODE === "replay") {
-    const { default: log } = await import("../tests/fixtures/synthetic/events.jsonl?raw");
+    // `?fixture=stress` picks another committed log; every fixture is synthetic.
+    const name = new URLSearchParams(location.search).get("fixture") ?? "synthetic";
+    const load = fixtures[`../tests/fixtures/${name}/events.jsonl`];
+    if (load === undefined) throw new Error(`No replay fixture named "${name}"`);
+    const log = await load();
     // 120 ms per event plays the 236-event log in about half a minute: slow
     // enough to watch counters move, fast enough to reach the end in a demo.
-    const pace = Number(import.meta.env["VITE_REPLAY_PACE_MS"] ?? 120);
+    // `?pace=0` replays at once, for tests that need the final state.
+    const pace = Number(new URLSearchParams(location.search).get("pace") ?? 120);
+    if (!Number.isFinite(pace) || pace < 0)
+      throw new Error("?pace must be a non-negative number of ms");
     return {
       layer: replayEventStream(log, { pace }),
-      source: { _tag: "Replay", name: "synthetic", synthetic: true },
+      source: { _tag: "Replay", name, synthetic: true },
     };
   }
   return {

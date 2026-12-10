@@ -13,7 +13,7 @@ import { stages } from "../../../src/domain/stage.ts";
 import type { Stage } from "../../../src/domain/stage.ts";
 
 /** Build a branded value through its guard, so tests never assert types. */
-export const make = <T>(guard: (u: unknown) => u is T, value: unknown): T => {
+const make = <T>(guard: (u: unknown) => u is T, value: unknown): T => {
   if (!guard(value)) throw new Error(`invalid test value: ${String(value)}`);
   return value;
 };

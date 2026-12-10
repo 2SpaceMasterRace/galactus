@@ -6,7 +6,7 @@ import { SchemaMismatch } from "./errors.ts";
 const decodeLine = Schema.decodeUnknownEffect(Schema.fromJsonString(Event));
 
 /** Map a decoded wire event onto the domain union; exhaustive over the contract. */
-export const toRunEvent: (event: Event) => RunEvent = Match.type<Event>().pipe(
+const toRunEvent: (event: Event) => RunEvent = Match.type<Event>().pipe(
   Match.discriminatorsExhaustive("type")({
     run_started: (e): RunEvent => ({
       _tag: "RunStarted",

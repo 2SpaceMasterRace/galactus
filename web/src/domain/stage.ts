@@ -12,6 +12,3 @@ export const stages = [
 export type Stage = (typeof stages)[number];
 
 export const isStage = (u: unknown): u is Stage => stages.some((stage) => stage === u);
-
-/** Position of a stage in the pipeline; used to sort funnel rows. */
-export const stageIndex = (stage: Stage): number => stages.indexOf(stage);

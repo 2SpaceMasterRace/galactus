@@ -25,8 +25,8 @@
   --run-6: #3d6f8c;
   --run-7: #7a4a2b;
 
-  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, serif;
-  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 

@@ -10,7 +10,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-`pnpm check` runs `pnpm gen:schemas:check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, and `pnpm test`. CI runs the same commands in separate steps so setup, static checks, and test times are visible. Use `pnpm exec vp fmt <file>` to format a file or `pnpm test <file>` to run a single test file. Once dependencies are installed, the shared `pre-commit` hook checks formatting and lints staged TypeScript and JavaScript files.
+`pnpm check` runs `pnpm gen:schemas:check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm knip` (unused files, exports and dependencies). CI runs the same commands in separate steps so setup, static checks, and test times are visible. Use `pnpm exec vp fmt <file>` to format a file or `pnpm test <file>` to run a single test file. Once dependencies are installed, the shared `pre-commit` hook checks formatting and lints staged TypeScript and JavaScript files.
 
 ## Lint and type policy
 
@@ -36,6 +36,19 @@ pnpm dlx @antithesishq/bombadil@0.8.1 browser test --headless \
     --time-limit=45s --width=1280 --height=900 --exit-on-violation \
     http://127.0.0.1:4173 tests/bombadil/specification.ts
 ```
+
+## Accessibility and performance checks
+
+The `Accessibility and performance checks` job builds the replay app and runs Playwright from `web/`:
+
+```sh
+pnpm run build --mode replay
+pnpm budget:bundle        # initial JavaScript must stay under 200 KB gzipped
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+`tests/e2e/` checks every page with axe (WCAG 2.2 A and AA) in light and dark themes, walks the shell with the keyboard and checks that focus is always visible, opens the worst-case `stress` fixture (`?fixture=stress`) for overflow, raw values and markup in names, and measures frame gaps during a live replay (p95 at most 18.7 ms) and run drill-down (p95 at most 100 ms). `?pace=0` replays a fixture at once. To use an already installed Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
 For a PR that changes a page, ask an agent to use computer use on the replay app and walk through the changed flow. Record what it tried and what happened; include reproduction steps and a screenshot when something looks wrong.
 

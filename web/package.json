@@ -14,10 +14,16 @@
     "gen:schemas": "node tools/gen-schemas.ts",
     "gen:schemas:check": "node tools/gen-schemas.ts --check",
     "gen:fixture": "node tools/gen-fixture.ts",
-    "check": "pnpm gen:schemas:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm gen:schemas:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm knip",
+    "test:e2e": "playwright test",
+    "budget:bundle": "node tools/check-bundle-size.ts",
+    "knip": "knip"
   },
   "dependencies": {
     "@effect/atom-solid": "4.2.1",
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/source-serif-4": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
     "@solidjs/web": "2.0.5",
     "effect": "4.2.1",
     "solid-js": "2.0.5",
@@ -25,13 +31,16 @@
   },
   "devDependencies": {
     "@antithesishq/bombadil": "0.8.1",
+    "@axe-core/playwright": "4.14.1",
     "@babel/core": "7.29.0",
     "@effect/vitest": "4.2.1",
+    "@playwright/test": "1.65.2",
     "@solidjs/babel-plugin": "2.0.4",
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "fast-check": "4.11.0",
+    "knip": "6.55.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite-plus": "1.10.0"
