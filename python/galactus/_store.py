@@ -12,7 +12,7 @@ from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from hashlib import file_digest
 from pathlib import Path
-from typing import cast
+from typing import Self, cast
 
 lazy import duckdb
 lazy import pyarrow as pa
@@ -63,7 +63,7 @@ class _Rows:
         self.flush()
         self._writer.close()
 
-    def __enter__(self) -> _Rows:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -106,14 +106,20 @@ class _Store:
         )
         # A previous process cannot still own this store after we acquired its lock.
         self.db.execute(
-            "UPDATE runs SET status='interrupted', finished=? WHERE status='running'", [time.time()]
+            "UPDATE runs SET status='interrupted', finished=? WHERE status='running'",
+            [time.time()],
         )
         for pending in self.artifacts.glob(".pending-*"):
             shutil.rmtree(pending)
 
-    def query(self, sql: str, params: Sequence[object] = ()) -> list[tuple[object, ...]]:
+    def query(
+        self, sql: str, params: Sequence[object] = ()
+    ) -> list[tuple[object, ...]]:
         with self._lock:
-            return cast("list[tuple[object, ...]]", self.db.execute(sql, list(params)).fetchall())
+            return cast(
+                "list[tuple[object, ...]]",
+                self.db.execute(sql, list(params)).fetchall(),
+            )
 
     def execute(self, sql: str, params: Sequence[object] = ()) -> None:
         with self._lock:
@@ -121,12 +127,15 @@ class _Store:
 
     def record_event(self, run_id: str, payload: str) -> int:
         with self._lock:
-            row = self.db.execute("SELECT coalesce(max(seq),0)+1 FROM events").fetchone()
+            row = self.db.execute(
+                "SELECT coalesce(max(seq),0)+1 FROM events"
+            ).fetchone()
             if row is None:
                 raise StageError("could not allocate event sequence")
             seq = int(row[0])
             self.db.execute(
-                "INSERT INTO events VALUES (?,?,?,?)", [seq, run_id, payload, time.time()]
+                "INSERT INTO events VALUES (?,?,?,?)",
+                [seq, run_id, payload, time.time()],
             )
             self.changed.notify_all()
             return seq
@@ -144,13 +153,16 @@ class _Store:
                 raise ValueError("manifest identity mismatch")
             checksums = raw["checksums"]
             if not isinstance(checksums, dict):
-                raise ValueError("missing checksums")
+                raise TypeError("missing checksums")
             required = {
                 "dataset": {"rows.parquet", "decisions.parquet"},
                 "tokenizer": {"tokenizer.json"},
                 "shards": {"rows.parquet", "segments.parquet"},
             }
-            if raw.get("kind") not in required or not required[raw["kind"]] <= checksums.keys():
+            if (
+                raw.get("kind") not in required
+                or not required[raw["kind"]] <= checksums.keys()
+            ):
                 raise ValueError("manifest omits required artifact files")
             if (
                 identity(
@@ -180,13 +192,17 @@ class _Store:
             ) from error
 
     @contextmanager
-    def transaction(self, identifier: str, metadata: dict[str, object]) -> Generator[Path]:
+    def transaction(
+        self, identifier: str, metadata: dict[str, object]
+    ) -> Generator[Path]:
         destination = self.path(identifier)
         pending = self.artifacts / f".pending-{uuid.uuid4().hex}"
         pending.mkdir()
         try:
             yield pending
-            checksums = {p.name: _digest(p) for p in sorted(pending.iterdir()) if p.is_file()}
+            checksums = {
+                p.name: _digest(p) for p in sorted(pending.iterdir()) if p.is_file()
+            }
             manifest = dict(metadata, id=identifier, checksums=checksums)
             (pending / "manifest.json").write_text(canonical(manifest))
             for file in pending.iterdir():

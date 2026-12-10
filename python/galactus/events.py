@@ -2,7 +2,7 @@
 
 from queue import Empty, Queue
 from time import monotonic
-from typing import Protocol, cast
+from typing import Protocol, Self, cast
 
 from galactus._convert import canonical, decode_event
 from galactus._store import _Store
@@ -35,7 +35,8 @@ class _RecordedBus:
         with self._store.changed:
             while True:
                 rows = self._store.query(
-                    "SELECT seq,payload FROM events WHERE seq>? ORDER BY seq LIMIT 1", [self._after]
+                    "SELECT seq,payload FROM events WHERE seq>? ORDER BY seq LIMIT 1",
+                    [self._after],
                 )
                 if rows:
                     self._after = int(str(rows[0][0]))
@@ -149,7 +150,7 @@ class RedisBus:
             raise ConfigError("event timeout must be nonnegative")
         return self._receive(None if timeout == 0 else max(1, int(timeout * 1000)))
 
-    def __enter__(self) -> RedisBus:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:

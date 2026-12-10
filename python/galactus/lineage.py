@@ -96,7 +96,11 @@ class LineageClient:
     ) -> tuple[str, ...]:
         """List packed sequence backlinks for a document, paginated on disk."""
         rows = self._store.page(
-            artifact_id, filename="segments.parquet", row_id=doc_id, limit=limit, offset=offset
+            artifact_id,
+            filename="segments.parquet",
+            row_id=doc_id,
+            limit=limit,
+            offset=offset,
         )
         return tuple(str(cast("dict[str, object]", row)["sequence_id"]) for row in rows)
 

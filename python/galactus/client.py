@@ -12,10 +12,11 @@ from concurrent.futures import Future
 from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal, Self, cast
 
 import attrs
 
+from galactus._backend import _load_native
 from galactus._convert import _converter, canonical, identity
 from galactus._ingest import _extract, _fingerprint
 from galactus._monitor import _Monitor
@@ -27,7 +28,6 @@ from galactus.errors import (
     ArtifactNotFound,
     ConfigError,
     GalactusError,
-    IntegrationUnavailable,
     StageError,
 )
 from galactus.events import EventStream, _RecordedBus
@@ -73,7 +73,9 @@ def _metrics() -> dict[str, int | float]:
 
 def _word_ngrams(text: str, size: int) -> frozenset[str]:
     words = re.findall(r"\w+", text.casefold())
-    return frozenset("\x1f".join(words[i : i + size]) for i in range(len(words) - size + 1))
+    return frozenset(
+        "\x1f".join(words[i : i + size]) for i in range(len(words) - size + 1)
+    )
 
 
 def _resolve[T](value: T | Future[T]) -> T:
@@ -98,7 +100,9 @@ class DataClient:
                 return function()
             except Exception as error:
                 # Catch at the executor boundary to record unexpected bugs, then preserve cause.
-                self._service._emit(RunFailed(run_id=self.id, stage="pipeline", message=str(error)))
+                self._service._emit(
+                    RunFailed(run_id=self.id, stage="pipeline", message=str(error))
+                )
                 if isinstance(error, GalactusError):
                     raise
                 raise StageError(
@@ -143,7 +147,9 @@ class DataClient:
         identifier = identity(
             name, "1", {"backend": self._service.backend, "parameters": params}, inputs
         )
-        self._service._emit(StageStarted(run_id=self.id, stage=name, artifact_id=identifier))
+        self._service._emit(
+            StageStarted(run_id=self.id, stage=name, artifact_id=identifier)
+        )
         started = time.perf_counter()
         hit = False
         try:
@@ -177,7 +183,9 @@ class DataClient:
             [self.id, identifier, name, canonical(stats), self.id],
         )
         self._service._emit(
-            StageFinished(run_id=self.id, stage=name, artifact_id=identifier, stats=stats)
+            StageFinished(
+                run_id=self.id, stage=name, artifact_id=identifier, stats=stats
+            )
         )
         count = int(str(metadata["count"]))
         if kind == "dataset":
@@ -195,18 +203,28 @@ class DataClient:
         )
 
     def _write_documents(
-        self, path: Path, stage: str, decisions: _DecisionStream, *, tokenized: bool = False
+        self,
+        path: Path,
+        stage: str,
+        decisions: _DecisionStream,
+        *,
+        tokenized: bool = False,
     ) -> dict[str, object]:
         processed = kept = tokens = 0
         started = time.perf_counter()
-        with _Rows(path / "rows.parquet") as output, _Rows(path / "decisions.parquet") as lineage:
+        with (
+            _Rows(path / "rows.parquet") as output,
+            _Rows(path / "decisions.parquet") as lineage,
+        ):
             for document, decision in decisions:
                 processed += 1
                 if isinstance(decision, Kept):
                     kept += 1
                     tokens += len(document.tokens)
                     output.write(str(document.id), document)
-                lineage.write(str(document.id), {"document": document, "decision": decision})
+                lineage.write(
+                    str(document.id), {"document": document, "decision": decision}
+                )
                 if processed <= 3:
                     self._service._emit(
                         Sample(
@@ -313,9 +331,14 @@ class DataClient:
                     if self._service._native is not None
                     else deduplicate(self._bounded(documents), params)
                 )
-                return self._write_documents(path, "dedup", decisions, tokenized=dataset.tokenized)
+                return self._write_documents(
+                    path, "dedup", decisions, tokenized=dataset.tokenized
+                )
 
-            return cast("DatasetRef", self._stage("dedup", params, (dataset.id,), "dataset", build))
+            return cast(
+                "DatasetRef",
+                self._stage("dedup", params, (dataset.id,), "dataset", build),
+            )
 
         return self._submit(operation)
 
@@ -329,7 +352,8 @@ class DataClient:
         for name, scorer in scorers.items():
             if (
                 not attrs.has(type(scorer))
-                or getattr(type(scorer).__setattr__, "__name__", "") != "_frozen_setattrs"
+                or getattr(type(scorer).__setattr__, "__name__", "")
+                != "_frozen_setattrs"
             ):
                 raise ConfigError(
                     "cacheable scorers must be frozen attrs instances with an explicit version"
@@ -351,9 +375,15 @@ class DataClient:
                 for doc in self._service.documents(dataset):
                     scores = dict(doc.scores)
                     scores.update(
-                        {name: float(scorer(doc)) for name, scorer in sorted(scorers.items())}
+                        {
+                            name: float(scorer(doc))
+                            for name, scorer in sorted(scorers.items())
+                        }
                     )
-                    yield attrs.evolve(doc, scores=frozendict(scores)), Kept(reason="scored")
+                    yield (
+                        attrs.evolve(doc, scores=frozendict(scores)),
+                        Kept(reason="scored"),
+                    )
 
             return cast(
                 "DatasetRef",
@@ -370,7 +400,9 @@ class DataClient:
 
         return self._submit(operation)
 
-    def select(self, ds: DatasetRef | Future[DatasetRef], where: str) -> Future[DatasetRef]:
+    def select(
+        self, ds: DatasetRef | Future[DatasetRef], where: str
+    ) -> Future[DatasetRef]:
         """Filter with numeric score comparisons; never execute user SQL or Python."""
         predicate = compile_predicate(where)
 
@@ -387,7 +419,12 @@ class DataClient:
                         path,
                         "select",
                         (
-                            (doc, Kept() if predicate(doc) else Dropped(reason=f"filter: {where}"))
+                            (
+                                doc,
+                                Kept()
+                                if predicate(doc)
+                                else Dropped(reason=f"filter: {where}"),
+                            )
                             for doc in self._service.documents(dataset)
                         ),
                         tokenized=dataset.tokenized,
@@ -398,7 +435,10 @@ class DataClient:
         return self._submit(operation)
 
     def decontaminate(
-        self, ds: DatasetRef | Future[DatasetRef], benchmarks: tuple[str, ...], ngram: int = 13
+        self,
+        ds: DatasetRef | Future[DatasetRef],
+        benchmarks: tuple[str, ...],
+        ngram: int = 13,
     ) -> Future[DatasetRef]:
         """Drop documents sharing a normalized word n-gram with local UTF-8 benchmark files."""
         if ngram < 1:
@@ -415,7 +455,9 @@ class DataClient:
                 for benchmark in paths:
                     total += benchmark.stat().st_size
                     if total > self._service.reference_max_bytes:
-                        raise ConfigError("benchmark corpus exceeds reference memory budget")
+                        raise ConfigError(
+                            "benchmark corpus exceeds reference memory budget"
+                        )
                     # One record per line; no n-gram may cross benchmark record boundaries.
                     with benchmark.open() as stream:
                         for line in stream:
@@ -437,7 +479,9 @@ class DataClient:
                     path, "decontaminate", decisions(), tokenized=dataset.tokenized
                 )
                 if snapshots != tuple((str(p), _digest(p)) for p in paths):
-                    raise StageError("benchmark inputs changed during processing; retry")
+                    raise StageError(
+                        "benchmark inputs changed during processing; retry"
+                    )
                 return result
 
             return cast(
@@ -464,7 +508,11 @@ class DataClient:
         Sources are concatenated in supplied order. This draft recipe does not oversample.
         Repeated document identities are collapsed to their first occurrence.
         """
-        if len(datasets) != len(weights) or any(not 0 <= w <= 1 for w in weights) or seed < 0:
+        if (
+            len(datasets) != len(weights)
+            or any(not 0 <= w <= 1 for w in weights)
+            or seed < 0
+        ):
             raise ConfigError(
                 "mix needs one finite [0,1] retention weight per dataset and a nonnegative seed"
             )
@@ -488,12 +536,16 @@ class DataClient:
                                 ).rowcount
                                 uniform = (
                                     int.from_bytes(
-                                        sha256(f"{seed}:{dataset.id}:{doc.id}".encode()).digest(),
+                                        sha256(
+                                            f"{seed}:{dataset.id}:{doc.id}".encode()
+                                        ).digest(),
                                         "big",
                                     )
                                     / 2**256
                                 )
-                                keep = inserted == 1 and (weight == 1 or uniform < weight)
+                                keep = inserted == 1 and (
+                                    weight == 1 or uniform < weight
+                                )
                                 metadata = frozendict(
                                     dict(
                                         doc.metadata,
@@ -507,7 +559,9 @@ class DataClient:
                                     (
                                         Kept(reason="mix selected")
                                         if keep
-                                        else Dropped(reason="mix not selected or repeated identity")
+                                        else Dropped(
+                                            reason="mix not selected or repeated identity"
+                                        )
                                     ),
                                 )
 
@@ -548,13 +602,17 @@ class DataClient:
 
             return cast(
                 "TokenizerRef",
-                self._stage("train_tokenizer", params, (dataset.id,), "tokenizer", build),
+                self._stage(
+                    "train_tokenizer", params, (dataset.id,), "tokenizer", build
+                ),
             )
 
         return self._submit(operation)
 
     def tokenize(
-        self, ds: DatasetRef | Future[DatasetRef], tok: TokenizerRef | Future[TokenizerRef]
+        self,
+        ds: DatasetRef | Future[DatasetRef],
+        tok: TokenizerRef | Future[TokenizerRef],
     ) -> Future[DatasetRef]:
         """Attach token IDs and UTF-8 byte offsets without changing source identities."""
 
@@ -572,15 +630,21 @@ class DataClient:
                             else model.encode(doc.text)
                         )
                         yield (
-                            attrs.evolve(doc, tokens=tokens, byte_offsets=model.offsets(tokens)),
+                            attrs.evolve(
+                                doc, tokens=tokens, byte_offsets=model.offsets(tokens)
+                            ),
                             Kept(reason="tokenized"),
                         )
 
-                return self._write_documents(path, "tokenize", decisions(), tokenized=True)
+                return self._write_documents(
+                    path, "tokenize", decisions(), tokenized=True
+                )
 
             return cast(
                 "DatasetRef",
-                self._stage("tokenize", {}, (dataset.id, tokenizer.id), "dataset", build),
+                self._stage(
+                    "tokenize", {}, (dataset.id, tokenizer.id), "dataset", build
+                ),
             )
 
         return self._submit(operation)
@@ -615,11 +679,14 @@ class DataClient:
                         tokens += sequence.valid_tokens
                         for segment in sequence.segments:
                             segments.write(
-                                segment.doc_id, {"sequence_id": sequence.id, "segment": segment}
+                                segment.doc_id,
+                                {"sequence_id": sequence.id, "segment": segment},
                             )
                 input_manifest = self._service._store.manifest(dataset.id, verify=False)
                 input_stats = cast("dict[str, int]", input_manifest["stats"])
-                available = input_stats["tokens"] + (dataset.count if params.add_eos else 0)
+                available = input_stats["tokens"] + (
+                    dataset.count if params.add_eos else 0
+                )
                 return {
                     "count": count,
                     "sequence_length": params.sequence_length,
@@ -630,7 +697,9 @@ class DataClient:
 
             return cast(
                 "ShardsRef",
-                self._stage("pack", params, (dataset.id, tokenizer.id), "shards", build),
+                self._stage(
+                    "pack", params, (dataset.id, tokenizer.id), "shards", build
+                ),
             )
 
         return self._submit(operation)
@@ -647,29 +716,12 @@ class ServiceClient:
         reference_max_bytes: int = 16_000_000,
     ) -> None:
         if backend not in ("rust", "reference") or reference_max_bytes < 1:
-            raise ConfigError("choose rust or reference and a positive reference_max_bytes")
+            raise ConfigError(
+                "choose rust or reference and a positive reference_max_bytes"
+            )
         self._native = None
         if backend == "rust":
-            try:
-                from galactus import _core
-            except ImportError as error:
-                raise IntegrationUnavailable(
-                    "galactus._core is unavailable; build the teammate-owned Rust package or explicitly select backend='reference'"
-                ) from error
-            missing = tuple(
-                name
-                for name in ("exact", "deduplicate", "train", "encode", "pack")
-                if not callable(getattr(_core, name, None))
-            )
-            if missing:
-                raise IntegrationUnavailable(
-                    f"Rust bindings missing {', '.join(missing)}; reconcile _core.pyi before selecting native mode"
-                )
-            if getattr(_core, "ABI_VERSION", None) != "1":
-                raise IntegrationUnavailable(
-                    "Rust ABI is incompatible; reconcile docs/rfcs/0001-contracts.md"
-                )
-            self._native = _core
+            self._native = _load_native()
         self.backend = backend
         self.reference_max_bytes = reference_max_bytes
         self._store = _Store(Path(root))
@@ -707,14 +759,14 @@ class ServiceClient:
         error: BaseException | None = None
         try:
             yield client
-        except BaseException as failure:
+        except BaseException as failure:  # noqa: BLE001 — persist run state, then re-raise below.
             error = failure
         finally:
             client._closed = True
             for future in client._futures:
                 try:
                     future.result()
-                except Exception as failure:
+                except Exception as failure:  # noqa: BLE001 — collect worker failures and re-raise below.
                     if error is None:
                         error = failure
             status = "failed" if error is not None else "completed"
@@ -739,7 +791,9 @@ class ServiceClient:
         manifest = self._store.manifest(reference.id)
         if manifest["kind"] != "tokenizer":
             raise ConfigError("expected a tokenizer artifact")
-        raw = json.loads((self._store.path(reference.id) / "tokenizer.json").read_text())
+        raw = json.loads(
+            (self._store.path(reference.id) / "tokenizer.json").read_text()
+        )
         return bpe.ByteBPE(merges=tuple(tuple(pair) for pair in raw["merges"]))
 
     def close(self) -> None:
@@ -750,7 +804,7 @@ class ServiceClient:
             self._closed = True
             logging.getLogger(__name__).info("closed Galactus service")
 
-    def __enter__(self) -> ServiceClient:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:

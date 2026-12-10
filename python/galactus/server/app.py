@@ -7,16 +7,24 @@ from pathlib import Path as FilePath
 from typing import Annotated, override
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Header, Path, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import (
+    FastAPI,
+    Header,
+    Path,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import JsonValue, TypeAdapter, ValidationError
 from sse_starlette.sse import EventSourceResponse
 from starlette.exceptions import HTTPException
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import Scope
 
+from galactus import __version__
 from galactus._convert import canonical
 from galactus.client import ServiceClient
 from galactus.errors import ArtifactNotFound, ConfigError, GalactusError
@@ -25,6 +33,7 @@ from galactus.server.models import (
     ArtifactModel,
     ErrorModel,
     EventEnvelope,
+    JsonValue,
     MetricModel,
     MosaicRequest,
     PageModel,
@@ -32,6 +41,9 @@ from galactus.server.models import (
     StageModel,
     TableRequest,
     TablesModel,
+    _json_list,
+    _json_text,
+    _json_value,
 )
 from galactus.types import ArtifactId, DocId, ShardsRef
 
@@ -39,7 +51,10 @@ __all__ = ["create_app"]
 
 
 def create_app(
-    service: ServiceClient, *, web_dir: FilePath | None = None, dev_origins: tuple[str, ...] = ()
+    service: ServiceClient,
+    *,
+    web_dir: FilePath | None = None,
+    dev_origins: tuple[str, ...] = (),
 ) -> FastAPI:
     """Build the draft API over an existing service; caller owns its lifecycle.
 
@@ -48,7 +63,7 @@ def create_app(
     """
     app = FastAPI(
         title="Galactus proposed API",
-        version="0.1.0a2",
+        version=__version__,
         description="Draft contract, pending Python/Rust/frontend owner review.",
     )
     if dev_origins:
@@ -78,11 +93,15 @@ def create_app(
         status = 404 if isinstance(error, ArtifactNotFound) else 400
         return JSONResponse(
             status_code=status,
-            content=ErrorModel(code=type(error).__name__, message=str(error)).model_dump(),
+            content=ErrorModel(
+                code=type(error).__name__, message=str(error)
+            ).model_dump(),
         )
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
+    async def validation_error(
+        _request: Request, error: RequestValidationError
+    ) -> JSONResponse:
         return JSONResponse(
             status_code=422,
             content=ErrorModel(code="ValidationError", message=str(error)).model_dump(),
@@ -90,7 +109,8 @@ def create_app(
 
     def read_run(identifier: str) -> RunModel:
         rows = store.query(
-            "SELECT id,name,status,config,started,finished,error FROM runs WHERE id=?", [identifier]
+            "SELECT id,name,status,config,started,finished,error FROM runs WHERE id=?",
+            [identifier],
         )
         if not rows:
             raise ArtifactNotFound("run not found; list /v0/runs for valid identifiers")
@@ -107,12 +127,14 @@ def create_app(
 
     @app.get("/v0/runs")
     def runs(
-        limit: Annotated[int, Query(ge=1, le=500)] = 100, offset: Annotated[int, Query(ge=0)] = 0
+        limit: Annotated[int, Query(ge=1, le=500)] = 100,
+        offset: Annotated[int, Query(ge=0)] = 0,
     ) -> list[RunModel]:
         return [
             read_run(str(row[0]))
             for row in store.query(
-                "SELECT id FROM runs ORDER BY started DESC,id LIMIT ? OFFSET ?", [limit, offset]
+                "SELECT id FROM runs ORDER BY started DESC,id LIMIT ? OFFSET ?",
+                [limit, offset],
             )
         ]
 
@@ -163,7 +185,7 @@ def create_app(
     ) -> PageModel:
         records = store.preview(artifact_id, limit=limit, offset=offset, row_id=row_id)
         return PageModel(
-            items=TypeAdapter(list[JsonValue]).validate_python(records),
+            items=_json_list(records),
             offset=offset,
             next_offset=offset + limit if len(records) == limit else None,
         )
@@ -178,7 +200,7 @@ def create_app(
             count=int(str(metadata["count"])),
             sequence_length=int(str(metadata["sequence_length"])),
         )
-        return TypeAdapter(JsonValue).validate_json(canonical(lineage.sequence(ref, index)))
+        return _json_text(canonical(lineage.sequence(ref, index)))
 
     @app.get("/v0/artifacts/{artifact_id}/documents/{doc_id}")
     def document(
@@ -187,8 +209,10 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=500)] = 100,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> JsonValue:
-        return TypeAdapter(JsonValue).validate_json(
-            canonical(lineage.document(DocId(doc_id), artifact_id, limit=limit, offset=offset))
+        return _json_text(
+            canonical(
+                lineage.document(DocId(doc_id), artifact_id, limit=limit, offset=offset)
+            )
         )
 
     @app.get("/v0/artifacts/{artifact_id}/documents/{doc_id}/references")
@@ -198,7 +222,9 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=500)] = 100,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> tuple[str, ...]:
-        return lineage.references(DocId(doc_id), artifact_id, limit=limit, offset=offset)
+        return lineage.references(
+            DocId(doc_id), artifact_id, limit=limit, offset=offset
+        )
 
     @app.get("/v0/artifacts/{artifact_id}/clusters/{cluster_id}")
     def cluster(
@@ -210,7 +236,9 @@ def create_app(
         return lineage.cluster(artifact_id, cluster_id, limit=limit, offset=offset)
 
     @app.get("/v0/compare")
-    def compare(run_ids: Annotated[list[str], Query(min_length=2, max_length=8)]) -> JsonValue:
+    def compare(
+        run_ids: Annotated[list[str], Query(min_length=2, max_length=8)],
+    ) -> JsonValue:
         selected = [read_run(identifier) for identifier in run_ids]
         keys = sorted({key for item in selected for key in item.config})
         diff = {
@@ -218,22 +246,27 @@ def create_app(
             for key in keys
             if len({item.config.get(key) for item in selected}) > 1
         }
-        return TypeAdapter(JsonValue).validate_python(
+        return _json_value(
             {
                 "runs": [item.model_dump() for item in selected],
                 "config_diff": diff,
-                "stages": [[stage.model_dump() for stage in stages(item.id)] for item in selected],
+                "stages": [
+                    [stage.model_dump() for stage in stages(item.id)]
+                    for item in selected
+                ],
             }
         )
 
     @app.get("/v0/benchmarks")
     def benchmarks(
-        limit: Annotated[int, Query(ge=1, le=500)] = 100, offset: Annotated[int, Query(ge=0)] = 0
+        limit: Annotated[int, Query(ge=1, le=500)] = 100,
+        offset: Annotated[int, Query(ge=0)] = 0,
     ) -> list[JsonValue]:
         return [
             json.loads(str(row[0]))
             for row in store.query(
-                "SELECT payload FROM benchmarks ORDER BY id LIMIT ? OFFSET ?", [limit, offset]
+                "SELECT payload FROM benchmarks ORDER BY id LIMIT ? OFFSET ?",
+                [limit, offset],
             )
         ]
 
@@ -254,7 +287,9 @@ def create_app(
                 if int(last_event_id) < 0:
                     raise ValueError("negative cursor")
             except ValueError as error:
-                raise ConfigError("Last-Event-ID must be a nonnegative integer") from error
+                raise ConfigError(
+                    "Last-Event-ID must be a nonnegative integer"
+                ) from error
 
         async def stream() -> AsyncIterator[dict[str, str]]:
             current = cursor
@@ -265,7 +300,11 @@ def create_app(
                 )
                 for seq, payload, created in records:
                     envelope = EventEnvelope.model_validate(
-                        {"seq": seq, "created": created, "event": json.loads(str(payload))}
+                        {
+                            "seq": seq,
+                            "created": created,
+                            "event": json.loads(str(payload)),
+                        }
                     )
                     current = envelope.seq
                     yield {
@@ -310,16 +349,18 @@ def create_app(
                         row_id=query.row_id,
                     )
                     page = PageModel(
-                        items=TypeAdapter(list[JsonValue]).validate_python(records),
+                        items=_json_list(records),
                         offset=query.offset,
                         next_offset=query.offset + query.limit
                         if len(records) == query.limit
                         else None,
                     )
                     await socket.send_text(page.model_dump_json())
-                except (ValidationError, GalactusError) as error:
+                except (ValueError, GalactusError) as error:
                     await socket.send_text(
-                        ErrorModel(code=type(error).__name__, message=str(error)).model_dump_json()
+                        ErrorModel(
+                            code=type(error).__name__, message=str(error)
+                        ).model_dump_json()
                     )
         except WebSocketDisconnect:
             return
@@ -332,7 +373,14 @@ def create_app(
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> list[MetricModel]:
         read_run(run_id)
-        keys = ("run_id", "stage", "created", "cpu_seconds", "peak_rss_bytes", "cpu_percent")
+        keys = (
+            "run_id",
+            "stage",
+            "created",
+            "cpu_seconds",
+            "peak_rss_bytes",
+            "cpu_percent",
+        )
         return [
             MetricModel.model_validate(dict(zip(keys, row, strict=True)))
             for row in store.query(
@@ -392,7 +440,9 @@ def create_app(
                         await socket.close(code=1009)
                         return
                     with _deadline(db):
-                        response = await asyncio.to_thread(session.handle_request, message)
+                        response = await asyncio.to_thread(
+                            session.handle_request, message
+                        )
                     if len(response) > 8 * 1024 * 1024:
                         await socket.close(code=1009)
                         return
@@ -418,7 +468,9 @@ def create_app(
             @override
             async def get_response(self, path: str, scope: Scope) -> Response:
                 if path == "v0" or path.startswith("v0/"):
-                    return JSONResponse(status_code=404, content={"detail": "Not Found"})
+                    return JSONResponse(
+                        status_code=404, content={"detail": "Not Found"}
+                    )
                 try:
                     return await super().get_response(path, scope)
                 except HTTPException as error:

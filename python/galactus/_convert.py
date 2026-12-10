@@ -26,7 +26,9 @@ def _converter() -> cattrs.Converter:
     converter = cattrs.Converter(forbid_extra_keys=True)
     converter.register_unstructure_hook_factory(
         attrs.has,
-        lambda cls: make_dict_unstructure_fn(cls, converter, _cattrs_include_init_false=True),
+        lambda cls: make_dict_unstructure_fn(
+            cls, converter, _cattrs_include_init_false=True
+        ),
     )
     converter.register_unstructure_hook_factory(
         lambda t: getattr(t, "__origin__", t) is frozendict,
@@ -69,17 +71,23 @@ def _canonical(value: object, converter: cattrs.Converter) -> str:
             allow_nan=False,
         )
     except (TypeError, ValueError) as error:
-        raise ConfigError("parameters must have deterministic JSON representations") from error
+        raise ConfigError(
+            "parameters must have deterministic JSON representations"
+        ) from error
 
 
-def identity(operation: str, version: str, parameters: object, inputs: tuple[str, ...]) -> str:
+def identity(
+    operation: str, version: str, parameters: object, inputs: tuple[str, ...]
+) -> str:
     """Hash the entire operation contract, never Python's randomized hash.
 
     Examples:
         >>> identity('empty', '1', (), ()) == identity('empty', '1', (), ())
         True
     """
-    return sha256(canonical((operation, version, parameters, inputs)).encode()).hexdigest()
+    return sha256(
+        canonical((operation, version, parameters, inputs)).encode()
+    ).hexdigest()
 
 
 def decode_document(value: object) -> Document:

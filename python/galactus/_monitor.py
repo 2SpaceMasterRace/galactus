@@ -4,6 +4,7 @@ import resource
 import sys
 import threading
 import time
+from typing import Self
 
 from galactus._store import _Store
 from galactus.errors import StageError
@@ -18,7 +19,9 @@ class _Monitor:
         self._run_id = run_id
         self._stage = stage
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._loop, name="galactus-metrics", daemon=True)
+        self._thread = threading.Thread(
+            target=self._loop, name="galactus-metrics", daemon=True
+        )
         self._previous: tuple[float, float] | None = None
         self._error: Exception | None = None
 
@@ -50,11 +53,11 @@ class _Monitor:
         while not self._stop.wait(0.25):
             try:
                 self._sample()
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001 — transfer sampler failure to its owning thread.
                 self._error = error
                 return
 
-    def __enter__(self) -> _Monitor:
+    def __enter__(self) -> Self:
         self._sample()
         self._thread.start()
         return self

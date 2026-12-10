@@ -53,7 +53,9 @@ def measure_exact(path: Path, *, repeats: int = 3) -> dict[str, object]:
         start = time.perf_counter()
         try:
             result = tuple(
-                doc.text for doc, decision in exact(documents) if isinstance(decision, Kept)
+                doc.text
+                for doc, decision in exact(documents)
+                if isinstance(decision, Kept)
             )
             durations.append(time.perf_counter() - start)
         finally:
@@ -66,7 +68,9 @@ def measure_exact(path: Path, *, repeats: int = 3) -> dict[str, object]:
             )
         memory.append(max(samples))
     median = statistics.median(durations)
-    output_digest = sha256("".join(f"{len(t.encode())}:{t}" for t in expected).encode()).hexdigest()
+    output_digest = sha256(
+        "".join(f"{len(t.encode())}:{t}" for t in expected).encode()
+    ).hexdigest()
     return {
         "id": identity("benchmark-exact", "1", {"repeats": repeats}, (fingerprint,)),
         "engine": "galactus-reference",

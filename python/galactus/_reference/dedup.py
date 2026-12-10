@@ -20,7 +20,9 @@ def shingles(text: str, size: int) -> frozenset[str]:
     words = re.findall(r"\w+", text.casefold())
     if not words:
         return frozenset()
-    return frozenset("\x1f".join(words[i : i + size]) for i in range(max(1, len(words) - size + 1)))
+    return frozenset(
+        "\x1f".join(words[i : i + size]) for i in range(max(1, len(words) - size + 1))
+    )
 
 
 def jaccard(left: frozenset[str], right: frozenset[str]) -> float:
@@ -46,7 +48,8 @@ def signature(values: frozenset[str], params: MinHashParams) -> tuple[int, ...]:
         min(
             (
                 int.from_bytes(
-                    sha256(f"{params.seed}:{i}:".encode() + word.encode()).digest()[:8], "big"
+                    sha256(f"{params.seed}:{i}:".encode() + word.encode()).digest()[:8],
+                    "big",
                 )
                 for word in values
             ),
@@ -116,7 +119,10 @@ def deduplicate(
             candidates.update(buckets[key])
             buckets[key].append(i)
         for other in sorted(candidates):
-            if doc.text == docs[other].text or jaccard(values, sets[other]) >= params.threshold:
+            if (
+                doc.text == docs[other].text
+                or jaccard(values, sets[other]) >= params.threshold
+            ):
                 a, b = root(i), root(other)
                 parents[max(a, b)] = min(a, b)
     for i, doc in enumerate(docs):

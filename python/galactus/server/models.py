@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
 
 __all__ = [
     "ArtifactModel",
@@ -186,3 +186,15 @@ class MetricModel(_Boundary):
     cpu_seconds: float = Field(ge=0)
     peak_rss_bytes: int = Field(ge=0)
     cpu_percent: float | None = Field(ge=0)
+
+
+def _json_value(value: object) -> JsonValue:
+    return TypeAdapter(JsonValue).validate_python(value)
+
+
+def _json_list(value: object) -> list[JsonValue]:
+    return TypeAdapter(list[JsonValue]).validate_python(value)
+
+
+def _json_text(value: str) -> JsonValue:
+    return TypeAdapter(JsonValue).validate_json(value)

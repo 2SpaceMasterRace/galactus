@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Protocol
+from typing import Protocol, Self
 
 __all__ = ["Executor", "Future", "LocalExecutor", "gather"]
 
@@ -29,7 +29,7 @@ class LocalExecutor:
         """Wait for submitted work, then release threads."""
         self._pool.shutdown(wait=True)
 
-    def __enter__(self) -> LocalExecutor:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:

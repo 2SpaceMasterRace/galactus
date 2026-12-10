@@ -85,11 +85,15 @@ class Document:
     def __attrs_post_init__(self) -> None:
         if not self.id or len(self.tokens) != len(self.byte_offsets):
             raise ConfigError("document needs an ID and matching token/offset lengths")
-        if not isinstance(self.scores, frozendict) or not isinstance(self.metadata, frozendict):
+        if not isinstance(self.scores, frozendict) or not isinstance(
+            self.metadata, frozendict
+        ):
             raise ConfigError("document scores and metadata must be frozendict values")
         if not all(isfinite(v) for v in self.scores.values()):
             raise ConfigError("document scores must be finite")
-        if not isinstance(self.tokens, tuple) or not isinstance(self.byte_offsets, tuple):
+        if not isinstance(self.tokens, tuple) or not isinstance(
+            self.byte_offsets, tuple
+        ):
             raise ConfigError("document token collections must be tuples")
         cursor = 0
         for token, span in zip(self.tokens, self.byte_offsets, strict=True):
@@ -100,7 +104,9 @@ class Document:
                 or span[1] <= cursor
                 or token < 0
             ):
-                raise ConfigError("token offsets must be contiguous positive byte spans")
+                raise ConfigError(
+                    "token offsets must be contiguous positive byte spans"
+                )
             cursor = span[1]
 
 

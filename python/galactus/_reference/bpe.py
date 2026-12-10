@@ -12,7 +12,9 @@ from galactus.types import BPEParams
 __all__ = ["ByteBPE", "train"]
 
 
-def _merge(tokens: tuple[int, ...], pair: tuple[int, int], replacement: int) -> tuple[int, ...]:
+def _merge(
+    tokens: tuple[int, ...], pair: tuple[int, int], replacement: int
+) -> tuple[int, ...]:
     output: list[int] = []
     index = 0
     while index < len(tokens):
@@ -34,7 +36,9 @@ class ByteBPE:
 
     def __attrs_post_init__(self) -> None:
         for i, pair in enumerate(self.merges):
-            if len(pair) != 2 or any(t < 0 or t in (256, 257) or t >= 258 + i for t in pair):
+            if len(pair) != 2 or any(
+                t < 0 or t in (256, 257) or t >= 258 + i for t in pair
+            ):
                 raise ConfigError("BPE merge references an undefined or special token")
 
     def encode(self, text: str) -> tuple[int, ...]:

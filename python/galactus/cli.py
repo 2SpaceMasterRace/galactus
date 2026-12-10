@@ -19,14 +19,14 @@ app = typer.Typer(
 @app.command()
 def run(config: Path, root: Path = Path(".galactus"), reference: bool = False) -> None:
     """Run a JSON recipe; --reference explicitly selects the Python correctness backend."""
-    from pydantic import ValidationError
-
     from galactus.client import ServiceClient
     from galactus.recipe import Recipe, execute_recipe
 
     try:
         recipe = Recipe.model_validate_json(config.read_text())
-        with ServiceClient(root, backend="reference" if reference else "rust") as service:
+        with ServiceClient(
+            root, backend="reference" if reference else "rust"
+        ) as service:
             result = execute_recipe(service, recipe)
             typer.echo(
                 json.dumps(
@@ -37,7 +37,7 @@ def run(config: Path, root: Path = Path(".galactus"), reference: bool = False) -
                     }
                 )
             )
-    except (GalactusError, OSError, ValidationError) as error:
+    except (GalactusError, OSError, ValueError) as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from error
 
@@ -65,7 +65,9 @@ def lineage(artifact_id: str, doc_id: str, root: Path = Path(".galactus")) -> No
 
     try:
         with ServiceClient(root, backend="reference") as service:
-            typer.echo(canonical(LineageClient(service).document(DocId(doc_id), artifact_id)))
+            typer.echo(
+                canonical(LineageClient(service).document(DocId(doc_id), artifact_id))
+            )
     except GalactusError as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -117,7 +119,8 @@ def benchmark(source: Path, root: Path = Path(".galactus"), repeats: int = 3) ->
         result = measure_exact(source, repeats=repeats)
         with ServiceClient(root, backend="reference") as service:
             service._store.execute(
-                "INSERT OR REPLACE INTO benchmarks VALUES (?,?)", [result["id"], json.dumps(result)]
+                "INSERT OR REPLACE INTO benchmarks VALUES (?,?)",
+                [result["id"], json.dumps(result)],
             )
         typer.echo(json.dumps(result, indent=2))
     except (GalactusError, OSError) as error:

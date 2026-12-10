@@ -10,12 +10,12 @@ from typing import Literal, cast, override
 import duckdb
 import pyarrow as pa
 import sqlglot
-from pydantic import JsonValue
 from sqlglot import exp
 from sqlglot.errors import ParseError
 
 from galactus._store import _Store
 from galactus.errors import ConfigError
+from galactus.server.models import JsonValue
 
 __all__: list[str] = []
 
@@ -109,7 +109,9 @@ def _select(sql: str, names: tuple[str, ...]) -> str:
     try:
         statements = sqlglot.parse(sql, read="duckdb")
     except ParseError as error:
-        raise ConfigError("invalid chart SQL; submit a SELECT over an advertised table") from error
+        raise ConfigError(
+            "invalid chart SQL; submit a SELECT over an advertised table"
+        ) from error
     if len(statements) != 1 or not isinstance(statements[0], exp.Select | exp.Union):
         raise ConfigError("chart queries must contain exactly one SELECT")
     statement = statements[0]
@@ -121,9 +123,15 @@ def _select(sql: str, names: tuple[str, ...]) -> str:
             or node.db
             or node.catalog
         ):
-            raise ConfigError("chart query may read only the advertised artifact tables")
+            raise ConfigError(
+                "chart query may read only the advertised artifact tables"
+            )
         if isinstance(node, exp.Func):
-            function = node.name.upper() if isinstance(node, exp.Anonymous) else node.sql_name()
+            function = (
+                node.name.upper()
+                if isinstance(node, exp.Anonymous)
+                else node.sql_name()
+            )
             if function not in _FUNCTIONS:
                 raise ConfigError(f"chart SQL function {function} is not supported")
         if isinstance(node, exp.Command | exp.Into | exp.Lock):
@@ -142,13 +150,19 @@ def _deadline(db: duckdb.DuckDBPyConnection) -> Generator[None]:
         timer.join()
 
 
-def _query(store: _Store, identifier: str, sql: str, kind: Literal["json", "arrow"]) -> bytes:
+def _query(
+    store: _Store, identifier: str, sql: str, kind: Literal["json", "arrow"]
+) -> bytes:
     query = _select(sql, _tables(store, identifier))
     try:
         with _connection(store, identifier) as db, _deadline(db):
-            table = db.sql(f"SELECT * FROM ({query}) AS chart_result LIMIT 5001").to_arrow_table()
+            table = db.sql(
+                f"SELECT * FROM ({query}) AS chart_result LIMIT 5001"
+            ).to_arrow_table()
             if table.num_rows > 5000:
-                raise ConfigError("chart result exceeds 5000 rows; aggregate or add a LIMIT")
+                raise ConfigError(
+                    "chart result exceeds 5000 rows; aggregate or add a LIMIT"
+                )
             if kind == "arrow":
                 sink = pa.BufferOutputStream()
                 with pa.ipc.new_stream(sink, table.schema) as writer:
@@ -157,7 +171,9 @@ def _query(store: _Store, identifier: str, sql: str, kind: Literal["json", "arro
             else:
                 result = json.dumps(table.to_pylist(), allow_nan=False).encode()
             if len(result) > 8 * 1024 * 1024:
-                raise ConfigError("chart result exceeds 8 MiB; request fewer columns or rows")
+                raise ConfigError(
+                    "chart result exceeds 8 MiB; request fewer columns or rows"
+                )
             return result
     except (duckdb.Error, ValueError, TypeError) as error:
         raise ConfigError(
@@ -185,7 +201,9 @@ def _handler(db: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> object:
         def table_make_view(
             self, table_name: str, view_name: str, config: dict[str, JsonValue]
         ) -> None:
-            if table_name not in self.get_hosted_tables() or bool(config.get("expressions")):
+            if table_name not in self.get_hosted_tables() or bool(
+                config.get("expressions")
+            ):
                 raise ConfigError(
                     "Perspective views must use an advertised table without expressions"
                 )
@@ -199,6 +217,8 @@ def _handler(db: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> object:
             config: dict[str, JsonValue],
             schema: object = None,
         ) -> None:
-            raise ConfigError("derived Perspective tables are disabled; open an artifact table")
+            raise ConfigError(
+                "derived Perspective tables are disabled; open an artifact table"
+            )
 
     return RestrictedHandler(db)

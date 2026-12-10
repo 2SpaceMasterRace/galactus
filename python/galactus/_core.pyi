@@ -3,11 +3,21 @@
 from collections.abc import Iterable, Iterator
 
 from galactus._reference.bpe import ByteBPE
-from galactus.types import BPEParams, Document, Dropped, Kept, MinHashParams, PackedSeq, PackParams
+from galactus.types import (
+    BPEParams,
+    Document,
+    Dropped,
+    Kept,
+    MinHashParams,
+    PackedSeq,
+    PackParams,
+)
 
 ABI_VERSION: str
 
-def exact(documents: Iterable[Document]) -> Iterator[tuple[Document, Kept | Dropped]]: ...
+def exact(
+    documents: Iterable[Document],
+) -> Iterator[tuple[Document, Kept | Dropped]]: ...
 def deduplicate(
     documents: Iterable[Document], params: MinHashParams
 ) -> Iterator[tuple[Document, Kept | Dropped]]: ...

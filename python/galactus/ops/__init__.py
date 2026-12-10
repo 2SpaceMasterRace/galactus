@@ -12,7 +12,14 @@ import attrs
 from galactus.errors import ConfigError
 from galactus.types import Document
 
-__all__ = ["AlphaRatio", "Operator", "Scorer", "WordCount", "compile_predicate", "load_scorer"]
+__all__ = [
+    "AlphaRatio",
+    "Operator",
+    "Scorer",
+    "WordCount",
+    "compile_predicate",
+    "load_scorer",
+]
 
 
 class Scorer(Protocol):
@@ -42,7 +49,9 @@ def load_scorer(name: str, config: frozendict[str, object] = frozendict()) -> Sc
     """
     matches = tuple(entry_points(group="galactus.scorers", name=name))
     if len(matches) != 1:
-        raise ConfigError(f"scorer plugin {name!r} must identify exactly one installed entry point")
+        raise ConfigError(
+            f"scorer plugin {name!r} must identify exactly one installed entry point"
+        )
     factory = matches[0].load()
     if not callable(factory):
         raise ConfigError(f"scorer plugin {name!r} does not expose a callable factory")
@@ -98,7 +107,9 @@ class _Predicate:
                     return any(visit(value) for value in values)
                 case ast.Compare(left=left, ops=ops, comparators=right):
                     lhs = visit(left)
-                    comparisons: dict[type[ast.cmpop], Callable[[float, float], bool]] = {
+                    comparisons: dict[
+                        type[ast.cmpop], Callable[[float, float], bool]
+                    ] = {
                         ast.Gt: operator.gt,
                         ast.GtE: operator.ge,
                         ast.Lt: operator.lt,
@@ -113,7 +124,9 @@ class _Predicate:
                         lhs = rhs
                     return True
                 case _:
-                    raise ConfigError("unsupported predicate; use score comparisons and and/or/not")
+                    raise ConfigError(
+                        "unsupported predicate; use score comparisons and and/or/not"
+                    )
 
         return bool(visit(self._node))
 
@@ -151,7 +164,11 @@ def compile_predicate(where: str) -> _Predicate:
     )
     for node in ast.walk(tree):
         if not isinstance(node, allowed):
-            raise ConfigError("filter supports only numeric score comparisons and and/or/not")
-        if isinstance(node, ast.Constant) and not isinstance(node.value, (int, float, bool)):
+            raise ConfigError(
+                "filter supports only numeric score comparisons and and/or/not"
+            )
+        if isinstance(node, ast.Constant) and not isinstance(
+            node.value, (int, float, bool)
+        ):
             raise ConfigError("filter constants must be numeric or boolean")
     return _Predicate(tree.body)
