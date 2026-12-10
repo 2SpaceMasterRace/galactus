@@ -10,3 +10,9 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.10.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.10.0"
   - vite-plus@1.10.0
+
+# Plugins such as @solidjs/vite-plugin resolve `vite`; point them at the core
+# Vite+ ships so they share one Vite instance and one set of types.
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vitest@*: 5.1.2

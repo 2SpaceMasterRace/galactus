@@ -1,12 +1,16 @@
+import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  plugins: [solid(), tailwindcss()],
   fmt: {
-    ignorePatterns: ["pnpm-lock.yaml"],
+    // Generated from ../schemas by tools/gen-schemas.ts; checked by gen:schemas:check instead.
+    ignorePatterns: ["pnpm-lock.yaml", "src/schema/generated/**", "tests/fixtures/**"],
   },
   lint: {
     jsPlugins: ["./tools/oxlint/plugin.ts"],
-    ignorePatterns: ["tools/oxlint/anti-slop/**"],
+    ignorePatterns: ["tools/oxlint/anti-slop/**", "src/schema/generated/**"],
     options: {
       typeAware: false,
       typeCheck: false,

@@ -35,6 +35,8 @@ jobs:
           package_json_file: web/package.json
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check generated schemas match the contract
+        run: pnpm gen:schemas:check
       - name: Check formatting and lint
         run: |
           pnpm format:check

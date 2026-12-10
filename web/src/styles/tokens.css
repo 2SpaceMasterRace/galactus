@@ -1,0 +1,55 @@
+/*
+ * Design tokens. Features use these through Tailwind's theme, never raw hex
+ * values or pixel sizes. Light is paper and ink; dark keeps the same roles.
+ * Contrast targets WCAG AA for text against --paper in both themes.
+ */
+:root {
+  color-scheme: light;
+  --paper: #faf7f0;
+  --paper-raised: #fffdf8;
+  --ink: #1d1b16;
+  --ink-muted: #5e594d;
+  --rule: #e4dfd2;
+  --accent: #1f5fbf;
+  --danger: #a8321f;
+  --success: #2f6b3a;
+  --warning: #8a5a00;
+
+  /* Categorical run palette (8): Okabe-Ito based, darkened for AA on paper. */
+  --run-0: #0b6aa8;
+  --run-1: #c25e00;
+  --run-2: #1b7f5f;
+  --run-3: #b3407e;
+  --run-4: #6b56b0;
+  --run-5: #8a6d00;
+  --run-6: #3d6f8c;
+  --run-7: #7a4a2b;
+
+  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #17150f;
+    --paper-raised: #1f1c15;
+    --ink: #ece7da;
+    --ink-muted: #a8a191;
+    --rule: #34302a;
+    --accent: #7aa7ff;
+    --danger: #ff8a72;
+    --success: #7fc98d;
+    --warning: #e0b15a;
+
+    --run-0: #56b4e9;
+    --run-1: #e69f00;
+    --run-2: #3cc39a;
+    --run-3: #e58ec1;
+    --run-4: #a99bea;
+    --run-5: #e3c544;
+    --run-6: #8fbcd6;
+    --run-7: #d69a73;
+  }
+}

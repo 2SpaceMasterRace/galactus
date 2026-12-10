@@ -4,7 +4,7 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -16,8 +16,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
+    "types": ["node", "vite-plus/client"],
     "noEmit": true
   },
-  "include": ["src", "tests/unit", "tools", "vite.config.ts"]
+  "include": ["src", "tests/unit", "tests/bombadil", "tools", "vite.config.ts"]
 }
