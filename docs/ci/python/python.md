@@ -64,4 +64,4 @@ The [Python distribution workflow](../../../.github/workflows/distribution.yml) 
 
 To publish, run **Python distribution** from `main` with **Publish** enabled. The workflow reads the version from `pyproject.toml`, uses `v<version>` for the tag and GitHub Release, and attaches the files to a draft before making it public with generated release notes. A retry can finish a draft for the same commit; an existing tag is rejected. The install-and-run check uses the built wheel and reports separately.
 
-The GitHub Release is the download source. The `galactus` distribution name on PyPI belongs to another project; choose a distinct distribution name before setting up PyPI Trusted Publishing. The Python import name can stay `galactus`.
+The GitHub Release is the download source. The Python distribution is named `galactus-py` and is imported as `galactus`.
