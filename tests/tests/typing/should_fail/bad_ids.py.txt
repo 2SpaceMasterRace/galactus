@@ -1,0 +1,2 @@
+from galactus.types import DatasetRef, DocId
+bad = DatasetRef(id=DocId("a-document-is-not-a-dataset"), count=0)
