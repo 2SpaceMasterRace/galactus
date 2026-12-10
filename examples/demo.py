@@ -10,6 +10,7 @@ from galactus.recipe import Recipe, execute_recipe
 
 
 def main() -> None:
+    """Run the deterministic reference pipeline twice and verify its outputs."""
     recipe = Recipe.model_validate_json(Path("examples/recipe.json").read_text())
     with ServiceClient(".demo", backend="reference") as service:
         first = execute_recipe(service, recipe)
@@ -26,11 +27,13 @@ def main() -> None:
             "runs": trace.runs(first.id),
         }
         Path("evidence").mkdir(exist_ok=True)
-        Path("evidence/demo.json").write_text(json.dumps(json.loads(canonical(output)), indent=2))
+        Path("evidence/demo.json").write_text(
+            json.dumps(json.loads(canonical(output)), indent=2)
+        )
         import logging
 
         logging.basicConfig(level=logging.INFO)
-        logging.info(
+        logging.getLogger(__name__).info(
             "Verified repeat identity, %s sequences and %s lineage decisions",
             first.count,
             len(decisions),
