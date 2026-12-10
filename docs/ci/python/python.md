@@ -57,3 +57,11 @@ To reproduce the job locally with the Rust toolchain installed, use a separate e
 ```
 
 Add a free-threaded job once there is a real Rust operation to call from several threads. The wheel job does not publish the package.
+
+## Python distribution
+
+The [Python distribution workflow](../../../.github/workflows/distribution.yml) builds a source archive, builds the CPython 3.15 Linux x86-64 wheel from that archive, and records SHA-256 checksums. The wheel targets glibc 2.39 or newer. Packaging PRs and manual runs provide those files as a downloadable Actions artifact.
+
+To publish, run **Python distribution** from `main` with **Publish** enabled. The workflow reads the version from `pyproject.toml`, uses `v<version>` for the tag and GitHub Release, and attaches the files to a draft before making it public with generated release notes. A retry can finish a draft for the same commit; an existing tag is rejected. The install-and-run check uses the built wheel and reports separately.
+
+The GitHub Release is the download source. The `galactus` distribution name on PyPI belongs to another project; choose a distinct distribution name before setting up PyPI Trusted Publishing. The Python import name can stay `galactus`.
