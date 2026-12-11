@@ -7,6 +7,8 @@
 
 mod bloom;
 mod exact;
+mod lines;
 
 pub use bloom::{BLOCK_BYTES, BloomError, BloomFilter};
 pub use exact::{ExactIndex, Observation};
+pub use lines::{Cut, cut_lines, lines};

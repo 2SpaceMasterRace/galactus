@@ -1,86 +1,74 @@
-# R2: Bloom filter deduplication
+# R2: Bloom, URL and line deduplication
 
 With `galactus` on your `PATH`, pass the run directory printed by
-[R0](../00-ingest/README.md). Bloom dedup writes a new run under the
-destination and prints its path.
+[R0](../00-ingest/README.md). Each command writes a new run under the
+destination and prints its path. `decisions.parquet` has one row per input
+document.
 
 ```sh
-galactus dedup bloom data/demo/r0/run-YXUnRw data/demo/r2/ --field paragraph --filter-mib 16
+galactus dedup bloom data/demo/r0/run-YXUnRw data/demo/r2/
+galactus dedup url   data/demo/r0/run-YXUnRw data/demo/r2/
+galactus dedup lines data/demo/r0/run-YXUnRw data/demo/r2/
 ```
 
-```text
-Bloom dedup (paragraph)
-Read: 281,664
-Kept: 281,652
-Dropped: 12
-Edited: 45,534
-Paragraphs cut: 107,019
-Filter: 16.0 MiB
-Bits/key: 31.4
-Est. FP: 0.0040%
-Elapsed: 2.67 s
-Throughput: 105,570/s
-```
+## `bloom`: exact text, flat memory
 
-`--field` picks the key:
+Same job as R1, approximate. A later document whose text the filter has
+probably seen is dropped with `bloom_duplicate`. There is no representative
+ID: a Bloom filter knows that a text has probably been seen, not where. A
+false positive drops a document that was new. `--filter-mib` (default 64) is
+the only sizing knob: about 11 bits per distinct document gives 1%.
+`--count-false-positives` also keeps an exact set of 128-bit text hashes and
+counts the filter's false positives; the set grows with distinct documents,
+so it is for sizing, not production.
 
-- `document`: the full text. Same job as R1, but approximate and with flat memory.
-- `url`: the raw URL. Rows with no URL pass through.
-- `paragraph`: each nonblank line. FineWeb's text comes from trafilatura,
-  which writes one paragraph per line, so this is its paragraph unit. Repeated
-  lines are cut from the document. The document is dropped only if every line
-  was a repeat.
+On the FineWeb shard below, 64 MiB drops 7 documents with no false
+positives. A Bloom filter never misses a repeat, so those are exactly R1's
+seven duplicates.
 
-`decisions.parquet` has one row per input document. Dropped rows carry
-`bloom_duplicate`. Edited rows stay in the output and carry
-`bloom_paragraph_removed` and a `paragraphs_removed` count, so edits and drops
-are counted separately. There is no representative ID: a Bloom filter knows
-that a key has probably been seen, not where.
+## `url`: newest copy of each URL
 
-A false positive drops content that was new. `--filter-mib` sets the memory
-and is the only sizing knob. `--count-false-positives` also keeps an exact set of 128-bit key
-hashes and counts the filter's false positives. That set grows with the number
-of distinct keys, so it's for sizing, not for production runs.
+The same URL crawled twice keeps the copy with the latest `date`, the way
+crawl snapshots are merged. Dropped rows carry `url_duplicate` and the kept
+copy's `representative_doc_id`. Ties and rows without a date keep the earliest
+copy; rows without a URL are kept. Dates are RFC 3339 UTC, as in FineWeb and
+Common Crawl, or bare `YYYY-MM-DD`. Two passes: the first builds a map from
+URL hash to the newest row, about 100 bytes per distinct URL.
 
-## Sizing on FineWeb
+## `lines`: Llama 3 line dedup
 
-Input: the R0 artifact from FineWeb `sample-10BT` shard `014_00000`, with
-281,664 documents, 4,379,268 nonblank lines and 4,272,281 distinct lines. The
-64 MiB run had no false positives, so its 106,987 cut lines are the true
-repeat count.
+Llama 3 removed lines that appear more than 6 times in each bucket of 30
+million documents: navigation, cookie banners, share buttons. `--max-repeats`
+(default 6) and `--bucket-docs` (default 30,000,000) set those numbers. A line
+is a nonblank line without its ending. Each bucket is read twice, once to
+count lines by 64-bit hash and once to cut them. Edited rows carry
+`duplicate_lines_removed`, rows whose every line was cut are dropped with
+`duplicate_lines_only`, and `lines_removed` counts both. Memory grows with
+distinct lines per bucket, about 30 bytes each.
 
-| Filter | Bits per distinct key | Estimated FP at end | Measured FP | False positives | Lines cut | Docs edited | Docs dropped |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 MiB | 2.0 | 87.2% | 37.2% | 1,589,018 | 1,696,005 | 183,351 | 18,720 |
-| 2 MiB | 3.9 | 34.0% | 8.67% | 370,505 | 477,492 | 130,943 | 986 |
-| 4 MiB | 7.9 | 3.58% | 0.665% | 28,427 | 135,414 | 61,060 | 65 |
-| 8 MiB | 15.7 | 0.144% | 0.0239% | 1,023 | 108,010 | 46,205 | 12 |
-| 16 MiB | 31.4 | 0.0040% | 0.00075% | 32 | 107,019 | 45,534 | 12 |
-| 64 MiB | 125.7 | 0.000004% | 0 | 0 | 106,987 | 45,513 | 12 |
+FineWeb is already filtered, so the rule has little left to find. Raw Common
+Crawl text is another matter:
 
-The estimate describes the filter at the end of the run: the chance that the
-next new key reports as seen. The measured rate averages over the whole run,
-and early keys met an emptier filter, so the measured rate comes in lower. Size
-for the estimate: it's the rate the last documents experience. For this shard,
-8 MiB costs about a thousand wrongly cut lines and 16 MiB costs 32.
-
-Document field at 64 MiB dropped 7 rows with no false positives. Since a Bloom
-filter never misses a repeat, those are exactly R1's seven duplicates. URL
-field dropped 9.
+| Input | Documents | Lines | Lines removed | Edited | Dropped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FineWeb `sample-10BT` shard `014_00000` | 281,664 | 4,379,268 | 47,583 (1.1%) | 23,410 | 0 |
+| Common Crawl WET `CC-MAIN-2024-51` file `00000` | 29,385 | 5,493,711 | 1,997,191 (36%) | 28,297 | 134 |
 
 ## Time and memory, MacBook Air M5, 16 GB
 
-| Run | Stage seconds (3 runs) | Peak RSS |
-| --- | ---: | ---: |
-| paragraph, 16 MiB | 2.65 – 2.67 | 92.7 – 97.0 MiB |
-| paragraph, 16 MiB, `--count-false-positives` | 3.09 | 332.3 MiB |
-| document, 64 MiB, `--count-false-positives` | 2.49 | 151.0 MiB |
+FineWeb shard as above, 281,664 documents, defaults, three runs each. RSS is
+from `/usr/bin/time -l`.
 
-That's about 106,000 documents and 1.65 million lines per second. R1 takes
-2.4–2.5 s on the same shard, so decoding and writing Parquet dominate both
-stages, not the filter. Stage time covers decoding, hashing, editing text, and
-writing and syncing both Parquet files. RSS is from `/usr/bin/time -l`. The
-exact set adds about 240 MiB for 4.3 million distinct lines.
+| Run | Stage seconds | Peak RSS |
+| --- | ---: | ---: |
+| `bloom` | 2.32 – 2.36 | 142 – 146 MiB |
+| `bloom --count-false-positives` | 2.36 – 2.45 | 158 – 160 MiB |
+| `url` | 2.35 – 2.42 | 156 MiB |
+| `lines` | 3.84 – 3.90 | 338 – 351 MiB |
+
+R1 takes 2.4–2.5 s on the same shard, so decoding and writing Parquet dominate
+`bloom` and `url`. `lines` reads the text twice and holds 4.27 million
+distinct line hashes.
 
 ## The filter itself
 
