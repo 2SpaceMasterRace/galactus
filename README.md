@@ -349,9 +349,20 @@ deterministic sample of the corpus (Llama 3's pre-tokenizer, one
 
 Group tokenized documents into training sequences of a configured length and record the document boundaries.
 
+```sh
+galactus pack runs/run-abc runs/
+galactus pack runs/run-abc runs/ --seq-len 8192 --open-sequences 64
+```
+
+Reads a `tokenize` run, appends `<|endoftext|>` to every document, and writes
+`sequences.parquet` (`tokens`, `valid_tokens`, and the `cu_seqlens` and
+`position_ids` a FlashAttention varlen trainer takes) and `spans.parquet`
+(`doc_id`, document and sequence offsets, length), shuffled with a fixed seed.
+See [`demos/07-pack`](demos/07-pack/README.md).
+
 #### Best-fit packing
 
-Among the sequences that can fit a document, choose the one with the least space left. This aims to reduce padding and avoid the document splits that can happen with plain concatenation.
+Among the open sequences that can fit a document, choose the one with the least space left (Ding et al. 2024). Documents longer than the sequence length are cut into full-length pieces and only the remainder is packed. `--strategy best-fit` (the default) reads documents in order with at most `--open-sequences` open, so memory stays fixed; `bfd` and `ffd` sort every document first and hold every token. `chunk` is plain concatenation for comparison.
 
 ## Recipes
 

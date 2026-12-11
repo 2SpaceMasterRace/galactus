@@ -4,7 +4,7 @@ use std::path::Path;
 
 use console::{Color, Style, Term, measure_text_width};
 use galactus_core::{
-    BloomStats, DecontaminateStats, ExactStats, IngestStats, LinesStats, MinhashStats,
+    BloomStats, DecontaminateStats, ExactStats, IngestStats, LinesStats, MinhashStats, PackStats,
     QualityStats, TokenizeStats, UrlStats,
 };
 use indicatif::{ProgressBar, ProgressStyle};
@@ -264,6 +264,96 @@ pub(crate) fn tokenize(path: &Path, stats: &TokenizeStats) -> io::Result<()> {
         &metrics,
         path,
         "tokenizer.json  tokens.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
+    )
+}
+
+pub(crate) fn pack(path: &Path, stats: &PackStats) -> io::Result<()> {
+    let metrics = [
+        Metric::new("Documents", count(stats.documents)),
+        Metric::new("Tokens", count(stats.document_tokens)),
+        Metric::new(
+            "Sequences",
+            format!(
+                "{} × {}",
+                count(stats.sequences),
+                count(u64::from(stats.seq_len))
+            ),
+        ),
+        Metric::new(
+            "Padding",
+            format!(
+                "{} tokens, {}",
+                count(stats.padding_tokens),
+                percent(stats.padding_fraction)
+            ),
+        )
+        .color(Color::Yellow),
+        Metric::new(
+            "Over minimum",
+            format!(
+                "{} sequences above ⌈valid / L⌉ = {}",
+                count(stats.extra_sequences),
+                count(stats.min_sequences)
+            ),
+        ),
+        Metric::new(
+            "Split",
+            format!("{} documents", count(stats.split_documents)),
+        ),
+        Metric::new(
+            "Lost context",
+            format!(
+                "{} tokens, {}",
+                count(stats.lost_context_tokens),
+                percent(stats.lost_context_tokens as f64 / stats.valid_tokens.max(1) as f64)
+            ),
+        ),
+        Metric::new(
+            "Length ρ",
+            format!(
+                "{:+.4} packed, {:+.4} shuffled",
+                stats.length_position_rho_packed, stats.length_position_rho_shuffled
+            ),
+        )
+        .color(Color::Cyan),
+        Metric::new(
+            "Shuffle",
+            format!(
+                "{} buckets, {} spilled",
+                stats.buckets,
+                size(stats.spill_bytes)
+            ),
+        ),
+        Metric::new(
+            "Files",
+            format!(
+                "{} sequences, {} spans",
+                size(stats.sequences_bytes),
+                size(stats.spans_bytes)
+            ),
+        ),
+        Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
+        Metric::new(
+            "Elapsed",
+            format!(
+                "{:.2} s (pack {:.2}, write {:.2})",
+                stats.elapsed_seconds, stats.pack_seconds, stats.write_seconds
+            ),
+        ),
+        Metric::new(
+            "Throughput",
+            rate(stats.valid_tokens, stats.elapsed_seconds) + " tokens",
+        ),
+    ];
+    summary(
+        "Pack",
+        &metrics,
+        path,
+        "tokenizer.json  sequences.parquet  spans.parquet",
         stats.cached.then_some(stats.elapsed_seconds),
     )
 }
