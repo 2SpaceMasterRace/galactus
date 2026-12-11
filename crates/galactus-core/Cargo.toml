@@ -12,6 +12,7 @@ anyhow = "1.0.105"
 arrow-array = "60.2.0"
 arrow-schema = "60.2.0"
 arrow-select = "60.2.0"
+flate2 = "1.1"
 galactus-kernels = { path = "../galactus-kernels" }
 parquet = { version = "60.2.0", default-features = false, features = ["arrow", "simdutf8", "snap", "zstd"] }
 serde = { version = "1.0", features = ["derive"] }

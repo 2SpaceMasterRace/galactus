@@ -37,13 +37,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Ingest FineWeb Parquet shards into a new run.
+    /// Ingest FineWeb Parquet or Common Crawl WET/WARC files into a new run.
     #[command(
         override_usage = "galactus ingest [OPTIONS] <INPUT>... <DESTINATION>",
-        after_help = "Examples:\n  galactus ingest fineweb.parquet runs/\n  galactus ingest shards/*.parquet runs/"
+        after_help = "The format comes from the extension: .parquet (FineWeb), .warc.wet.gz (text) or .warc.gz (raw HTTP responses). One format per run.\n\nExamples:\n  galactus ingest fineweb.parquet runs/\n  galactus ingest CC-MAIN-*.warc.wet.gz runs/"
     )]
     Ingest {
-        /// Input Parquet files followed by the parent directory for the new run.
+        /// Input files followed by the parent directory for the new run.
         #[arg(required = true, value_name = "PATH")]
         paths: Vec<PathBuf>,
         /// Name a new run directory directly instead of passing a destination parent.

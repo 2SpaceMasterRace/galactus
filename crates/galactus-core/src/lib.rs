@@ -8,6 +8,7 @@ mod exact;
 mod filter_stage;
 mod ingest;
 mod output;
+mod warc;
 
 pub use bloom::{BloomOptions, BloomProgress, BloomScope, BloomStats, bloom_dedup};
 pub use exact::{ExactOptions, ExactProgress, ExactStats, exact_dedup};

@@ -43,7 +43,7 @@ pub(crate) fn ingest(path: &Path, stats: &IngestStats) -> io::Result<()> {
         "Ingest",
         &[
             Metric::new("Read", count(stats.rows_written)),
-            Metric::new("Text", size(stats.text_bytes)),
+            Metric::new("Content", size(stats.text_bytes)),
             Metric::new("Parquet", size(stats.output_bytes)),
             Metric::new("Setup", format!("{:.2} s", stats.checksum_seconds)),
             Metric::new("Elapsed", format!("{:.2} s", stats.ingest_seconds)),
