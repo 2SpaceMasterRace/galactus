@@ -1,0 +1,180 @@
+//! Run the Galactus CLI against local Parquet files.
+
+use std::fs::{self, File};
+use std::path::Path;
+use std::sync::Arc;
+
+use anyhow::Result;
+use arrow_array::{ArrayRef, Float64Array, Int64Array, RecordBatch, StringArray, UInt64Array};
+use assert_cmd::Command;
+use assert_cmd::cargo::cargo_bin_cmd;
+use parquet::arrow::ArrowWriter;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use serde_json::{Value, json};
+
+fn write_shard(path: &Path, text: [&str; 3]) -> Result<()> {
+    let columns: [(&str, ArrayRef); 9] = [
+        ("text", Arc::new(StringArray::from(text.to_vec()))),
+        ("id", Arc::new(StringArray::from(vec!["a", "b", "c"]))),
+        (
+            "dump",
+            Arc::new(StringArray::from(vec!["CC-MAIN-2024-51"; 3])),
+        ),
+        (
+            "url",
+            Arc::new(StringArray::from(vec!["https://example.org/"; 3])),
+        ),
+        ("date", Arc::new(StringArray::from(vec!["2024-12-01"; 3]))),
+        (
+            "file_path",
+            Arc::new(StringArray::from(vec!["crawl/a.warc.gz"; 3])),
+        ),
+        ("language", Arc::new(StringArray::from(vec!["en"; 3]))),
+        ("language_score", Arc::new(Float64Array::from(vec![0.9; 3]))),
+        ("token_count", Arc::new(Int64Array::from(vec![1; 3]))),
+    ];
+    let batch = RecordBatch::try_from_iter(columns)?;
+    let mut writer = ArrowWriter::try_new(File::create(path)?, batch.schema(), None)?;
+    writer.write(&batch)?;
+    writer.close()?;
+    Ok(())
+}
+
+fn ingest(input: &Path, output: &Path) -> Command {
+    let mut command = cargo_bin_cmd!("galactus");
+    command.arg("ingest").arg(input).arg("--output").arg(output);
+    command
+}
+
+#[test]
+fn ingests_the_requested_prefix() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let output = temp.path().join("run");
+    write_shard(&input, ["seed", "second", "third"])?;
+
+    let assert = ingest(&input, &output)
+        .args(["--batch-rows", "1", "--limit", "2"])
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(stdout.contains("2 documents"), "{stdout}");
+
+    let manifest: Value = serde_json::from_slice(&fs::read(output.join("manifest.json"))?)?;
+    let stats: Value = serde_json::from_slice(&fs::read(output.join("stats.json"))?)?;
+    assert_eq!(manifest["rows"], json!(2));
+    assert_eq!(manifest["batch_rows"], json!(1));
+    assert_eq!(stats["input_rows"], json!(3));
+    assert_eq!(stats["rows_written"], json!(2));
+    assert_eq!(stats["text_bytes"], json!(10));
+    assert!(output.join("documents.parquet").is_file());
+    assert!(output.join("events.jsonl").is_file());
+    Ok(())
+}
+
+#[test]
+fn rejects_a_zero_batch_size_before_opening_the_source() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("missing.parquet");
+    let output = temp.path().join("run");
+
+    let assert = ingest(&input, &output)
+        .args(["--batch-rows", "0"])
+        .assert()
+        .code(2)
+        .stdout("");
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(stderr.contains("--batch-rows"), "{stderr}");
+    assert!(!output.exists());
+    Ok(())
+}
+
+#[test]
+fn reports_unreadable_parquet_without_publishing_a_run() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("truncated.parquet");
+    let output = temp.path().join("run");
+    fs::write(&input, b"PAR1")?;
+
+    let assert = ingest(&input, &output).assert().code(1).stdout("");
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(stderr.contains("truncated.parquet"), "{stderr}");
+    assert!(stderr.contains("read Parquet metadata"), "{stderr}");
+    assert!(!output.join("manifest.json").exists());
+    Ok(())
+}
+
+#[test]
+fn leaves_existing_output_untouched() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let output = temp.path().join("existing");
+    write_shard(&input, ["seed", "second", "third"])?;
+    fs::create_dir(&output)?;
+    let manifest = output.join("manifest.json");
+    fs::write(&manifest, b"existing run\n")?;
+
+    let assert = ingest(&input, &output).assert().code(1).stdout("");
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(stderr.contains("create new run directory"), "{stderr}");
+    assert_eq!(fs::read(manifest)?, b"existing run\n");
+    assert!(!output.join("documents.parquet").exists());
+    Ok(())
+}
+
+#[test]
+fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let first = temp.path().join("first.parquet");
+    let second = temp.path().join("second.parquet");
+    let parent = temp.path().join("runs");
+    write_shard(&first, ["seed", "second", "third"])?;
+    write_shard(&second, ["other", "later", "last"])?;
+    fs::create_dir(&parent)?;
+
+    for _ in 0..2 {
+        let assert = cargo_bin_cmd!("galactus")
+            .arg("ingest")
+            .arg(&first)
+            .arg(&second)
+            .arg(&parent)
+            .args(["--limit", "4"])
+            .assert()
+            .success();
+        let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+        assert!(stdout.contains("4 documents"), "{stdout}");
+    }
+
+    let runs = fs::read_dir(&parent)?.collect::<std::io::Result<Vec<_>>>()?;
+    assert_eq!(runs.len(), 2);
+    for run in runs {
+        let path = run.path();
+        let manifest: Value = serde_json::from_slice(&fs::read(path.join("manifest.json"))?)?;
+        assert_eq!(manifest["rows"], json!(4));
+        assert_eq!(manifest["sources"][0]["path"], json!(first));
+        assert_eq!(manifest["sources"][1]["path"], json!(second));
+
+        let mut reader =
+            ParquetRecordBatchReaderBuilder::try_new(File::open(path.join("documents.parquet"))?)?
+                .build()?;
+        let batch = reader.next().transpose()?.expect("four output rows");
+        let text = StringArray::from(vec!["seed", "second", "third", "other"]);
+        let ordinals = UInt64Array::from(vec![0, 1, 2, 0]);
+        assert_eq!(batch.column_by_name("text").unwrap().as_ref(), &text);
+        assert_eq!(
+            batch.column_by_name("source_row").unwrap().as_ref(),
+            &ordinals
+        );
+        let first_id = manifest["sources"][0]["sha256"].as_str().unwrap();
+        let second_id = manifest["sources"][1]["sha256"].as_str().unwrap();
+        let ids = StringArray::from(vec![
+            format!("sha256:{first_id}:0"),
+            format!("sha256:{first_id}:1"),
+            format!("sha256:{first_id}:2"),
+            format!("sha256:{second_id}:0"),
+        ]);
+        assert_eq!(batch.column_by_name("doc_id").unwrap().as_ref(), &ids);
+        assert!(reader.next().is_none());
+    }
+    Ok(())
+}

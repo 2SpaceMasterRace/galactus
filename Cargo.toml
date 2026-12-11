@@ -1,5 +1,10 @@
 [workspace]
-members = ["crates/galactus-kernels", "crates/galactus-py"]
+members = [
+    "crates/galactus-cli",
+    "crates/galactus-core",
+    "crates/galactus-kernels",
+    "crates/galactus-py",
+]
 default-members = ["crates/galactus-kernels"]
 exclude = ["crates/galactus-kernels/fuzz"]
 resolver = "3"

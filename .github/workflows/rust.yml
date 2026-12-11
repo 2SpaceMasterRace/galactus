@@ -29,7 +29,7 @@ env:
 
 jobs:
   kernels:
-    name: Kernel checks
+    name: Rust library and CLI checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
