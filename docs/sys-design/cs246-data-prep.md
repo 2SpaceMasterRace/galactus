@@ -116,5 +116,10 @@ empirically); n-gram plus LCS ≥ 13 tokens and ≥ 60% coverage (Qwen 2/2.5).
 - R5 decontaminates by 13-gram overlap (GPT-3's n) of question + answer
   records, keeping digits as written, and drops a document on any hit; it does
   not cut a window around the match.
+- R7 packs online with at most 256 open sequences (best fit in input order)
+  instead of sorting every document first as Best-Fit-Decreasing does. On
+  the R5 survivors at L = 4096 that costs 0.43% more sequences than the
+  minimum, which BFD reaches, and keeps memory at K × L tokens instead of
+  every token. Documents longer than L are cut the Ding way in both.
 - Text extraction from WARC (R9) comes last; earlier milestones use FineWeb
   (already extracted with trafilatura) or WET.

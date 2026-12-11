@@ -1,0 +1,8 @@
+tokenizers==0.23.3
+tiktoken==0.14.0
+pyarrow==26.0.1
+numpy
+sortedcontainers
+ortools==9.15.6755
+trl==1.20.0
+datasets==5.2.0

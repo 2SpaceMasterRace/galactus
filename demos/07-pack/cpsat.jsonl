@@ -1,0 +1,8 @@
+{"sample": 0, "docs": 200, "tokens": 655792, "lower": 161, "optimum": 161, "status": "OPTIMAL", "best-fit": 163, "bfd": 161, "ffd": 161, "chunk": 161}
+{"sample": 1, "docs": 200, "tokens": 360224, "lower": 88, "optimum": 89, "status": "FEASIBLE", "best-fit": 90, "bfd": 89, "ffd": 89, "chunk": 88}
+{"sample": 2, "docs": 200, "tokens": 459603, "lower": 113, "optimum": 113, "status": "OPTIMAL", "best-fit": 114, "bfd": 113, "ffd": 113, "chunk": 113}
+{"sample": 3, "docs": 200, "tokens": 405638, "lower": 100, "optimum": 100, "status": "OPTIMAL", "best-fit": 101, "bfd": 100, "ffd": 100, "chunk": 100}
+{"sample": 4, "docs": 200, "tokens": 411840, "lower": 101, "optimum": 102, "status": "FEASIBLE", "best-fit": 102, "bfd": 101, "ffd": 101, "chunk": 101}
+{"sample": 5, "docs": 200, "tokens": 465827, "lower": 114, "optimum": 115, "status": "FEASIBLE", "best-fit": 116, "bfd": 114, "ffd": 114, "chunk": 114}
+{"sample": 6, "docs": 200, "tokens": 428958, "lower": 105, "optimum": 106, "status": "FEASIBLE", "best-fit": 106, "bfd": 106, "ffd": 106, "chunk": 105}
+{"sample": 7, "docs": 200, "tokens": 478730, "lower": 117, "optimum": 118, "status": "FEASIBLE", "best-fit": 119, "bfd": 118, "ffd": 118, "chunk": 117}
