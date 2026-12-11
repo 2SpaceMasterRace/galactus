@@ -4,35 +4,41 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
+use arrow_schema::SchemaRef;
+use parquet::arrow::ArrowWriter;
+use parquet::basic::{Compression, ZstdLevel};
+use parquet::file::properties::WriterProperties;
 use serde::Serialize;
 
 use crate::ingest::Source;
-use crate::{IngestOptions, IngestProgress, IngestStats};
+use crate::{IngestOptions, IngestStats};
 
 const SCHEMA_VERSION: u32 = 1;
-const DOCUMENTS: &str = "documents.parquet";
+pub(crate) const DOCUMENTS: &str = "documents.parquet";
+pub(crate) const DECISIONS: &str = "decisions.parquet";
+const ROW_GROUP_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Serialize)]
 #[serde(tag = "type")]
-pub(crate) enum Event {
+pub(crate) enum Event<T> {
     #[serde(rename = "stage_started")]
-    Started(IngestProgress),
+    Started(T),
     #[serde(rename = "stage_progress")]
-    Progress(IngestProgress),
+    Progress(T),
     #[serde(rename = "stage_finished")]
-    Finished(IngestProgress),
+    Finished(T),
     #[serde(rename = "stage_failed")]
     Failed { message: String },
 }
 
 #[derive(Serialize)]
-struct EventLine {
+struct EventLine<T> {
     schema_version: u32,
     seq: u64,
     stage: &'static str,
     elapsed_ms: u64,
     #[serde(flatten)]
-    event: Event,
+    event: Event<T>,
 }
 
 #[derive(Serialize)]
@@ -89,16 +95,26 @@ impl RunOutput {
         &self.dir
     }
 
-    pub(crate) fn documents(&self) -> Result<File> {
-        create(&self.dir, DOCUMENTS)
+    pub(crate) fn writer(&self, name: &str, schema: SchemaRef) -> Result<ArrowWriter<File>> {
+        let properties = WriterProperties::builder()
+            .set_compression(Compression::ZSTD(ZstdLevel::default()))
+            .set_max_row_group_bytes(Some(ROW_GROUP_BYTES))
+            .build();
+        ArrowWriter::try_new(create(&self.dir, name)?, schema, Some(properties))
+            .with_context(|| format!("open Parquet writer for {name}"))
     }
 
-    pub(crate) fn event(&mut self, start: Instant, event: Event) -> Result<()> {
+    pub(crate) fn event<T: Serialize>(
+        &mut self,
+        stage: &'static str,
+        start: Instant,
+        event: Event<T>,
+    ) -> Result<()> {
         self.seq += 1;
         let line = EventLine {
             schema_version: SCHEMA_VERSION,
             seq: self.seq,
-            stage: "ingest",
+            stage,
             elapsed_ms: start
                 .elapsed()
                 .as_millis()
@@ -112,17 +128,11 @@ impl RunOutput {
     }
 
     pub(crate) fn commit(
-        mut self,
+        self,
         sources: &[Source<'_>],
         options: IngestOptions,
         stats: &IngestStats,
     ) -> Result<()> {
-        self.events.flush().context("flush events.jsonl")?;
-        self.events
-            .get_ref()
-            .sync_all()
-            .context("sync events.jsonl")?;
-        write_json(&self.dir, "stats.json", stats)?;
         let manifest = Manifest {
             schema_version: SCHEMA_VERSION,
             documents: DOCUMENTS,
@@ -136,7 +146,21 @@ impl RunOutput {
             batch_rows: options.batch_rows.get(),
             limit: options.limit,
         };
-        write_json(&self.dir, ".manifest.tmp", &manifest)?;
+        self.publish(stats, &manifest)
+    }
+
+    pub(crate) fn publish(
+        mut self,
+        stats: &impl Serialize,
+        manifest: &impl Serialize,
+    ) -> Result<()> {
+        self.events.flush().context("flush events.jsonl")?;
+        self.events
+            .get_ref()
+            .sync_all()
+            .context("sync events.jsonl")?;
+        write_json(&self.dir, "stats.json", stats)?;
+        write_json(&self.dir, ".manifest.tmp", manifest)?;
         // Readers use the manifest as the commit point, never the presence of
         // documents.parquet. Publish it only after the other files are synced.
         sync_directory(&self.dir)?;
@@ -146,6 +170,17 @@ impl RunOutput {
         )
         .with_context(|| format!("publish {}", self.dir.display()))
     }
+}
+
+pub(crate) fn finish_parquet(writer: ArrowWriter<File>, name: &str) -> Result<u64> {
+    let file = writer
+        .into_inner()
+        .with_context(|| format!("finish {name}"))?;
+    file.sync_all().with_context(|| format!("sync {name}"))?;
+    Ok(file
+        .metadata()
+        .with_context(|| format!("stat {name}"))?
+        .len())
 }
 
 fn create(dir: &Path, name: &str) -> Result<File> {

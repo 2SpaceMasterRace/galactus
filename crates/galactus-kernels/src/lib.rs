@@ -4,3 +4,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(clippy::cast_possible_truncation)]
+
+mod exact;
+
+pub use exact::{ExactIndex, Observation};

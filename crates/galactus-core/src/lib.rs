@@ -2,7 +2,10 @@
 
 #![forbid(unsafe_code)]
 
+mod document_run;
+mod exact;
 mod ingest;
 mod output;
 
+pub use exact::{ExactOptions, ExactProgress, ExactStats, exact_dedup};
 pub use ingest::{IngestOptions, IngestProgress, IngestStats, ingest, ingest_shards};

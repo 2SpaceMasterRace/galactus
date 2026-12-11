@@ -7,15 +7,26 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
+use clap::builder::Styles;
+use clap::builder::styling::AnsiColor;
 use clap::{Parser, Subcommand};
-use galactus_core::{IngestOptions, ingest, ingest_shards};
-use indicatif::ProgressBar;
+use galactus_core::{
+    ExactOptions, ExactProgress, IngestOptions, exact_dedup, ingest, ingest_shards,
+};
+
+mod terminal;
 
 #[derive(Parser)]
 #[command(
     name = "galactus",
     version,
     about = "Prepare reproducible training data.",
+    styles = Styles::styled()
+        .header(AnsiColor::Cyan.on_default().bold())
+        .usage(AnsiColor::Cyan.on_default().bold())
+        .literal(AnsiColor::Green.on_default().bold())
+        .placeholder(AnsiColor::Cyan.on_default())
+        .error(AnsiColor::Red.on_default().bold()),
     after_help = "Example: galactus ingest shards/*.parquet runs/"
 )]
 struct Cli {
@@ -44,6 +55,28 @@ enum Command {
         #[arg(long)]
         limit: Option<usize>,
     },
+    /// Remove duplicates from a completed Galactus run.
+    Dedup {
+        #[command(subcommand)]
+        method: Dedup,
+    },
+}
+
+#[derive(Subcommand)]
+enum Dedup {
+    /// Keep the first document for each byte-identical text.
+    Exact {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = ExactOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+        /// Maximum number of distinct texts held in the index.
+        #[arg(long, default_value_t = ExactOptions::default().max_entries)]
+        max_entries: NonZeroUsize,
+    },
 }
 
 fn run(cli: Cli) -> anyhow::Result<()> {
@@ -54,7 +87,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             batch_rows,
             limit,
         } => {
-            let bar = ProgressBar::new(0);
+            let bar = terminal::progress("Ingest");
             let options = IngestOptions { batch_rows, limit };
             let on_progress = |progress: galactus_core::IngestProgress| {
                 if bar.length() != Some(progress.rows_total) {
@@ -82,15 +115,36 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             };
             bar.finish_and_clear();
             let (output, stats) = result?;
-            println!(
-                "{} documents · {} text bytes · {:.1} docs/s",
-                stats.rows_written, stats.text_bytes, stats.rows_per_second
+            terminal::ingest(&output, &stats).context("write ingest summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Exact {
+                    input,
+                    destination,
+                    batch_rows,
+                    max_entries,
+                },
+        } => {
+            let bar = terminal::progress("Exact dedup");
+            let result = exact_dedup(
+                &input,
+                &destination,
+                ExactOptions {
+                    batch_rows,
+                    max_entries,
+                },
+                |progress: ExactProgress| {
+                    if bar.length() != Some(progress.rows_total) {
+                        bar.set_length(progress.rows_total);
+                    }
+                    bar.set_position(progress.rows_read);
+                },
             );
-            println!(
-                "Parquet: {} bytes in {:.3}s · source setup: {:.3}s",
-                stats.output_bytes, stats.ingest_seconds, stats.checksum_seconds
-            );
-            println!("Run: {}", output.display());
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::exact(&output, &stats).context("write exact dedup summary")?;
             Ok(())
         }
     }
@@ -98,7 +152,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
 
 fn main() -> ExitCode {
     if let Err(error) = run(Cli::parse()) {
-        eprintln!("error: {error:#}");
+        terminal::error(&error);
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS

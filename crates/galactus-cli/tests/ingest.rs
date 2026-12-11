@@ -55,10 +55,12 @@ fn ingests_the_requested_prefix() -> Result<()> {
 
     let assert = ingest(&input, &output)
         .args(["--batch-rows", "1", "--limit", "2"])
+        .env("CLICOLOR_FORCE", "1")
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(stdout.contains("2 documents"), "{stdout}");
+    assert!(stdout.contains("Read: 2"), "{stdout}");
+    assert!(!stdout.contains('\u{1b}'), "{stdout}");
 
     let manifest: Value = serde_json::from_slice(&fs::read(output.join("manifest.json"))?)?;
     let stats: Value = serde_json::from_slice(&fs::read(output.join("stats.json"))?)?;
@@ -142,7 +144,7 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
             .assert()
             .success();
         let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-        assert!(stdout.contains("4 documents"), "{stdout}");
+        assert!(stdout.contains("Read: 4"), "{stdout}");
     }
 
     let runs = fs::read_dir(&parent)?.collect::<std::io::Result<Vec<_>>>()?;
@@ -176,5 +178,49 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
         assert_eq!(batch.column_by_name("doc_id").unwrap().as_ref(), &ids);
         assert!(reader.next().is_none());
     }
+    Ok(())
+}
+
+#[test]
+fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let ingested = temp.path().join("ingested");
+    let completed = temp.path().join("dedup");
+    let failed = temp.path().join("failed");
+    write_shard(&input, ["repeat", "Repeat", "repeat"])?;
+    ingest(&input, &ingested).assert().success();
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "exact"])
+        .arg(&ingested)
+        .arg(&completed)
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
+    let run = fs::read_dir(&completed)?
+        .next()
+        .expect("one dedup run")?
+        .path();
+    let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
+    assert_eq!(manifest["rows"], json!(2));
+    assert_eq!(manifest["decisions"], json!("decisions.parquet"));
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "exact"])
+        .arg(&ingested)
+        .arg(&failed)
+        .args(["--max-entries", "1", "--batch-rows", "1"])
+        .assert()
+        .code(1)
+        .stdout("");
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(stderr.contains("index reached --max-entries=1"), "{stderr}");
+    let run = fs::read_dir(&failed)?
+        .next()
+        .expect("one failed run")?
+        .path();
+    assert!(!run.join("manifest.json").exists());
     Ok(())
 }

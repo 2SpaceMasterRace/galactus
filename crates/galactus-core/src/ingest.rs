@@ -11,20 +11,16 @@ use anyhow::{Context, Result, ensure};
 use arrow_array::builder::{StringBuilder, UInt64Builder};
 use arrow_array::{Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema, SchemaRef};
-use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::{ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
-use parquet::basic::{Compression, ZstdLevel};
-use parquet::file::properties::WriterProperties;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-use crate::output::{Event, RunOutput};
+use crate::output::{DOCUMENTS, Event, RunOutput, finish_parquet};
 
-const MAX_BATCH_ROWS: usize = 4_096;
-const MAX_DECODED_BATCH_BYTES: usize = 64 * 1024 * 1024;
-const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
-const ROW_GROUP_BYTES: usize = 16 * 1024 * 1024;
-const PROGRESS_ROWS: u64 = 8_192;
+pub(crate) const MAX_BATCH_ROWS: usize = 4_096;
+pub(crate) const MAX_DECODED_BATCH_BYTES: usize = 64 * 1024 * 1024;
+pub(crate) const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const PROGRESS_ROWS: u64 = 8_192;
 
 const SOURCE_COLUMNS: [(&str, DataType, bool); 9] = [
     ("text", DataType::Utf8, false),
@@ -195,19 +191,10 @@ fn run<'a>(
         rows_total,
         text_bytes: 0,
     };
-    run.event(start, Event::Started(progress))?;
+    run.event("ingest", start, Event::Started(progress))?;
     on_progress(progress);
-    let properties = WriterProperties::builder()
-        .set_compression(Compression::ZSTD(ZstdLevel::default()))
-        .set_max_row_group_bytes(Some(ROW_GROUP_BYTES))
-        .build();
     let result = (|| {
-        let mut writer = ArrowWriter::try_new(
-            run.documents()?,
-            first.layout.schema.clone(),
-            Some(properties),
-        )
-        .context("open Parquet writer")?;
+        let mut writer = run.writer(DOCUMENTS, first.layout.schema.clone())?;
         let mut last_event_rows = 0;
         for source in &sources {
             let rows_before_shard = progress.rows_written;
@@ -235,7 +222,7 @@ fn run<'a>(
                 progress.text_bytes += text_bytes;
                 on_progress(progress);
                 if progress.rows_written - last_event_rows >= PROGRESS_ROWS {
-                    run.event(start, Event::Progress(progress))?;
+                    run.event("ingest", start, Event::Progress(progress))?;
                     last_event_rows = progress.rows_written;
                 }
             }
@@ -251,16 +238,15 @@ fn run<'a>(
             "expected {rows_total} rows, wrote {}",
             progress.rows_written
         );
-        let file = writer.into_inner().context("finish output Parquet")?;
-        file.sync_all().context("sync output Parquet")?;
-        Ok(file.metadata().context("stat output Parquet")?.len())
+        finish_parquet(writer, DOCUMENTS)
     })();
     let output_bytes = match result {
         Ok(bytes) => bytes,
         Err(error) => {
             let _ = run.event(
+                "ingest",
                 start,
-                Event::Failed {
+                Event::<IngestProgress>::Failed {
                     message: format!("{error:#}"),
                 },
             );
@@ -284,7 +270,7 @@ fn run<'a>(
             0.0
         },
     };
-    run.event(start, Event::Finished(progress))?;
+    run.event("ingest", start, Event::Finished(progress))?;
     let path = run.path().to_owned();
     run.commit(&sources, options, &stats)?;
     Ok((path, stats))
