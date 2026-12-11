@@ -238,7 +238,13 @@ fn dedup_bloom_cuts_repeated_paragraphs_and_rejects_a_zero_filter() -> Result<()
         .args(["dedup", "bloom"])
         .arg(&ingested)
         .arg(&completed)
-        .args(["--scope", "paragraph", "--filter-mib", "1", "--audit"])
+        .args([
+            "--field",
+            "paragraph",
+            "--filter-mib",
+            "1",
+            "--count-false-positives",
+        ])
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;

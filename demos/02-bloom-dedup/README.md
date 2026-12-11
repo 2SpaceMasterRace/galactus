@@ -5,7 +5,7 @@ With `galactus` on your `PATH`, pass the run directory printed by
 destination and prints its path.
 
 ```sh
-galactus dedup bloom data/demo/r0/run-YXUnRw data/demo/r2/ --scope paragraph --filter-mib 16
+galactus dedup bloom data/demo/r0/run-YXUnRw data/demo/r2/ --field paragraph --filter-mib 16
 ```
 
 ```text
@@ -22,7 +22,7 @@ Elapsed: 2.67 s
 Throughput: 105,570/s
 ```
 
-`--scope` picks the key:
+`--field` picks the key:
 
 - `document`: the full text. Same job as R1, but approximate and with flat memory.
 - `url`: the raw URL. Rows with no URL pass through.
@@ -38,7 +38,7 @@ are counted separately. There is no representative ID: a Bloom filter knows
 that a key has probably been seen, not where.
 
 A false positive drops content that was new. `--filter-mib` sets the memory
-and is the only sizing knob. `--audit` also keeps an exact set of 128-bit key
+and is the only sizing knob. `--count-false-positives` also keeps an exact set of 128-bit key
 hashes and counts the filter's false positives. That set grows with the number
 of distinct keys, so it's for sizing, not for production runs.
 
@@ -64,23 +64,23 @@ and early keys met an emptier filter, so the measured rate comes in lower. Size
 for the estimate: it's the rate the last documents experience. For this shard,
 8 MiB costs about a thousand wrongly cut lines and 16 MiB costs 32.
 
-Document scope at 64 MiB dropped 7 rows with no false positives. Since a Bloom
+Document field at 64 MiB dropped 7 rows with no false positives. Since a Bloom
 filter never misses a repeat, those are exactly R1's seven duplicates. URL
-scope dropped 9.
+field dropped 9.
 
 ## Time and memory, MacBook Air M5, 16 GB
 
 | Run | Stage seconds (3 runs) | Peak RSS |
 | --- | ---: | ---: |
 | paragraph, 16 MiB | 2.65 – 2.67 | 92.7 – 97.0 MiB |
-| paragraph, 16 MiB, `--audit` | 3.09 | 332.3 MiB |
-| document, 64 MiB, `--audit` | 2.49 | 151.0 MiB |
+| paragraph, 16 MiB, `--count-false-positives` | 3.09 | 332.3 MiB |
+| document, 64 MiB, `--count-false-positives` | 2.49 | 151.0 MiB |
 
 That's about 106,000 documents and 1.65 million lines per second. R1 takes
 2.4–2.5 s on the same shard, so decoding and writing Parquet dominate both
 stages, not the filter. Stage time covers decoding, hashing, editing text, and
 writing and syncing both Parquet files. RSS is from `/usr/bin/time -l`. The
-audit's exact set adds about 240 MiB for 4.3 million distinct lines.
+exact set adds about 240 MiB for 4.3 million distinct lines.
 
 ## The filter itself
 

@@ -80,7 +80,7 @@ enum Dedup {
     },
     /// Drop or edit probable repeats with a fixed-size Bloom filter.
     #[command(
-        after_help = "Examples:\n  galactus dedup bloom runs/run-abc runs/ --scope paragraph\n  galactus dedup bloom runs/run-abc runs/ --filter-mib 16 --audit"
+        after_help = "Examples:\n  galactus dedup bloom runs/run-abc runs/ --field paragraph\n  galactus dedup bloom runs/run-abc runs/ --filter-mib 16 --count-false-positives"
     )]
     Bloom {
         /// A completed Galactus run directory.
@@ -89,13 +89,13 @@ enum Dedup {
         destination: PathBuf,
         /// What counts as one key: document, url or paragraph.
         #[arg(long, default_value_t = BloomOptions::default().scope)]
-        scope: BloomScope,
+        field: BloomScope,
         /// Filter size in MiB. About 11 bits per distinct key gives 1% false positives.
         #[arg(long, default_value_t = BloomOptions::default().filter_bytes.get() >> 20)]
         filter_mib: usize,
         /// Count false positives against an exact set of keys (uses more memory).
         #[arg(long)]
-        audit: bool,
+        count_false_positives: bool,
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = BloomOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
@@ -175,9 +175,9 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 Dedup::Bloom {
                     input,
                     destination,
-                    scope,
+                    field,
                     filter_mib,
-                    audit,
+                    count_false_positives,
                     batch_rows,
                 },
         } => {
@@ -191,9 +191,9 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 &destination,
                 BloomOptions {
                     batch_rows,
-                    scope,
+                    scope: field,
                     filter_bytes,
-                    audit,
+                    audit: count_false_positives,
                 },
                 |progress: BloomProgress| {
                     if bar.length() != Some(progress.rows_total) {
