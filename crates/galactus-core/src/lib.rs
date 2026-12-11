@@ -4,6 +4,7 @@
 
 mod bloom;
 pub mod cache;
+mod decontaminate;
 mod document_run;
 mod exact;
 mod filter_stage;
@@ -17,6 +18,10 @@ mod warc;
 
 pub use bloom::{BloomAudit, BloomOptions, BloomProgress, BloomStats, bloom_dedup};
 pub use cache::{CacheInfo, cache_list, cache_prune};
+pub use decontaminate::{
+    Benchmark, DecontaminateError, DecontaminateOptions, DecontaminateProgress, DecontaminateStats,
+    MatchExample, SplitCounts, decontaminate,
+};
 pub use exact::{ExactOptions, ExactProgress, ExactStats, exact_dedup};
 pub use galactus_kernels::quality::Rule;
 pub use ingest::{IngestOptions, IngestProgress, IngestStats, ingest, ingest_shards};
