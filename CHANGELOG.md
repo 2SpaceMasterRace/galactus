@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.2](https://github.com/2SpaceMasterRace/galactus/compare/v0.1.1...v0.1.2) (2026-12-11)
+
+
+### Features
+
+* **kernels:** best-fit, BFD, FFD and chunk sequence packers ([5f0c42c](https://github.com/2SpaceMasterRace/galactus/commit/5f0c42c2249030ccb98dcb833087e68c9ea8b9b9))
+* **lineage:** trace packed sequences to their source documents ([cc0dff6](https://github.com/2SpaceMasterRace/galactus/commit/cc0dff6be7c0c5656f92ec8cd216e07b011edfd6))
+* **pack:** pack tokenized runs into shuffled fixed-length sequences ([9c7dfff](https://github.com/2SpaceMasterRace/galactus/commit/9c7dfff430753732ea5de36d7c84e45cf3402d2e))
+* **tokenize:** R6 byte-level BPE training and encoding ([7159122](https://github.com/2SpaceMasterRace/galactus/commit/7159122ce81f5f8e2df03bf541454efd43afa124))
+* **tokenize:** train a byte-level BPE tokenizer and encode every document ([5e454e2](https://github.com/2SpaceMasterRace/galactus/commit/5e454e226384cc2e5c52928681f5b186ba4756a7))
+
+
+### Bug Fixes
+
+* **ci:** build snap with sudo in destructive mode ([7b1b18f](https://github.com/2SpaceMasterRace/galactus/commit/7b1b18f2e0a5d0722d2c1f5dfbf489d396eed04d))
+* **ci:** build snap with sudo in destructive mode ([5b92fbd](https://github.com/2SpaceMasterRace/galactus/commit/5b92fbd4402c65ec55d5cead9f52c7164ecab6c2))
+* **cli:** detect Homebrew and Scoop installs in galactus update ([14b752a](https://github.com/2SpaceMasterRace/galactus/commit/14b752aac3942820c4c275cdd27a71e5eec69880))
+* **cli:** detect Homebrew and Scoop installs in galactus update ([cfe60d1](https://github.com/2SpaceMasterRace/galactus/commit/cfe60d151cd525c8e8489ba289680d23cc9b06b0))
+
 ## [0.1.1](https://github.com/2SpaceMasterRace/galactus/compare/v0.1.0...v0.1.1) (2026-12-11)
 
 
