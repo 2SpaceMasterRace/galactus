@@ -16,7 +16,8 @@
         { "type": "toml", "path": "pyproject.toml", "jsonpath": "$.project.version" },
         { "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name.value=='galactus-py')].version" },
         { "type": "generic", "path": "flake.nix" },
-        { "type": "generic", "path": "snapcraft.yaml" }
+        { "type": "generic", "path": "snapcraft.yaml" },
+        { "type": "json", "path": "schemas/openapi.json", "jsonpath": "$.info.version" }
       ]
     }
   }
