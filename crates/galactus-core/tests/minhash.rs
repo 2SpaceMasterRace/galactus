@@ -103,6 +103,7 @@ fn planted_copies_and_chains_land_in_known_clusters() -> Result<()> {
         &texts,
         MinhashOptions {
             batch_rows: n(2),
+            threshold: 0.75,
             ..MinhashOptions::default()
         },
     )?;

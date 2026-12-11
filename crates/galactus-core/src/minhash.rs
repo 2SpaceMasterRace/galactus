@@ -61,7 +61,9 @@ impl Default for MinhashOptions {
             shingle_words: n(5),
             bands: n(14),
             rows: n(8),
-            threshold: 0.75,
+            // Raw crawl text keeps menus and footers, so one site template
+            // alone reaches 0.7–0.9. 0.9 until extraction (R9) runs first.
+            threshold: 0.9,
             seed: 1,
             memory_bytes: n(1 << 30),
             threads: None,

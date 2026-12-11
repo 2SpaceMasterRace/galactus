@@ -13,16 +13,21 @@ galactus dedup minhash data/demo/r0-cc/run-UNilTH data/demo/r3/
 ```text
 MinHash dedup
 Read: 590,913
-Kept: 531,393
-Dropped: 59,520
-Clusters: 31,182
+Kept: 559,849
+Dropped: 31,064
+Clusters: 16,236
 Candidates: 128,488
 Pairs compared: 849,256
 No shingles: 4,058
 Largest bucket: 714
-Elapsed: 48.60 s (signatures 26.12, verify 12.65)
-Throughput: 12,159/s
+Elapsed: 42.59 s (signatures 20.64, verify 11.15)
+Throughput: 13,874/s
 ```
+
+The default threshold is 0.9 until R9's extraction runs ahead of this stage
+(see [Choosing the threshold](#choosing-the-threshold)). At 0.75 the same
+corpus drops 59,520 documents in 31,182 clusters; the checks and tables below
+were run at 0.75 unless they say otherwise.
 
 ## What it does
 
@@ -38,7 +43,7 @@ Throughput: 12,159/s
    Documents sharing a key are unioned.
 4. **Exact Jaccard.** Inside each candidate cluster, every pair of distinct
    shingle sets is compared, as Olmo 3 does; identical sets join without a
-   comparison. Pairs at or above `--threshold` (0.75) are unioned again.
+   comparison. Pairs at or above `--threshold` (default 0.9) are unioned again.
    `--threshold 0` trusts the bands, as FineWeb does.
 5. **Keep the smallest `doc_id`** of each final cluster, as Spark pipelines
    do. FineWeb keeps whichever document union-find leaves as root.
@@ -135,7 +140,33 @@ WET text is the crawler's own extraction with every menu and footer kept, so
 a shared site template alone reaches 0.7–0.9. FineWeb runs trafilatura
 extraction first and only then MinHash. Until R9's extraction runs ahead of
 this stage, a threshold here also measures template overlap, and 0.75 drops
-some distinct pages built on the same template.
+some distinct pages built on the same template. The default is 0.9 until then.
+
+## Against datatrove, one WET file
+
+`CC-MAIN-2024-51` file `00000`, 29,385 documents, same settings (5-word
+shingles, 14 × 8, seed 1). datatrove's multiprocessing pool fails in this
+sandbox, so its four stages ran in one process; compare it with
+`--threads 1`.
+
+| Run | Seconds | Peak RSS | Dropped |
+| --- | ---: | ---: | ---: |
+| datatrove, one process | 174.7 | 1,578 MiB | 1,066 |
+| Galactus `--threads 1` | 4.46, 4.46 | 188 MiB | 453 |
+| Galactus, all cores | 1.73 | 192 MiB | 453 |
+| Galactus `--threshold 0`, all cores | | | 1,099 |
+
+datatrove spends 172.9 of its 174.7 seconds computing signatures in Python
+with spaCy tokenization.
+
+Pair by pair, every pair Galactus clusters at 0.9, datatrove clusters too.
+datatrove clusters 1,536 more, with exact Jaccard 0.31–0.90 and a median of
+0.68: pages that share a template, which it merges because it never checks.
+With `--threshold 0` both trust the bands: 3,047 pairs agree, 427 are only
+in datatrove's clusters and 561 only in Galactus's. Both sets have a median
+near 0.57, the steep part of the curve where the two hash families decide by
+chance. The few below 0.4 on either side join through chains of closer
+pairs.
 
 ## Time and memory, MacBook Air M5, 16 GB (4 performance + 6 efficiency cores)
 
