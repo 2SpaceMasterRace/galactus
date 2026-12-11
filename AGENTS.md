@@ -1,5 +1,51 @@
 # Galactus engineering
 
+## What we are building against
+
+The pipeline follows Ruiyang Wang's Stanford CS246 lecture *Data Preparation
+for LLM Pretraining*
+([slides](https://web.stanford.edu/class/cs246/slides/20-guest.pdf)). Its
+stage order, parameters and published numbers (FineWeb, Llama 3, DeepSeek,
+Qwen, Gopher, C4) are the reference. Read
+[`docs/sys-design/cs246-data-prep.md`](docs/sys-design/cs246-data-prep.md)
+before any pipeline stage; web fetch cannot extract the PDF. Milestones R0–R9
+and their acceptance bar are in [`docs/system-design.md`](docs/system-design.md).
+
+## Starting a milestone
+
+Do all of these before writing code, and stop for the user's answer where marked:
+
+1. **Read the spec.** Implement what the milestone's row in `system-design.md`
+   and the reference say. Each departure from them (a sizing model, a
+   definition such as "paragraph", a dropped step) is a question for the user,
+   asked before the change, with the reason from the data.
+2. **Deepen, don't widen.** Answer four questions: what would a top practitioner
+   do here that was not asked for; what is the rawest material (raw crawl
+   rather than an already-curated dataset); which methods and tools they would
+   use; and what besides us shows the result is right — a reference
+   implementation run on the same input, brute force on a sample, the
+   theoretical curve, planted cases with known answers.
+3. **Think in the five mental models** from
+   [What makes each person's code good](#what-people-say-about-their-code):
+   data-oriented design (bytes and memory accesses per item), matklad (test
+   features, purity first, concrete code), Eric Zhang (a small API, a human
+   message on every error), BurntSushi (numbers in comments and docs,
+   deterministic output), Jon Gjengset (a trade-offs section, Loom and Miri
+   where state is shared).
+4. **Fetch the data.** Download a missing dataset into `data/demo/` (ignored by
+   Git), pinned by path or revision, and check each archive.
+5. **Show the CLI.** List every new subcommand and flag with its default,
+   matching the style of the existing `galactus` commands. **Stop until the
+   user approves the names and defaults.**
+
+## Git
+
+Commit on `main`, author and committer
+`2SpaceMasterRace <82216693+2SpaceMasterRace@users.noreply.github.com>`, with no
+co-author trailer. `main` requires the Kernel, Python and TypeScript checks, so
+publish by pushing `main` to a temporary branch, opening a pull request,
+merging it with a merge commit once those checks pass, and deleting the branch.
+
 ## For every implementation
 
 1. **Pick the regime, then model.** First decide whether the code is bound by

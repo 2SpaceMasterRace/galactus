@@ -250,13 +250,17 @@ with links back to the representative.
 
 ## Delivery plan
 
+Build two things in parallel: recipes tailored to FineWeb-style web data, and
+general stages that work on any pretraining dataset. A stage takes its inputs
+and parameters from configuration, never from FineWeb's schema.
+
 ### Phase 1 — Rust, one independently demoable milestone at a time
 
 **Build in Rust → run on a real shard → inspect and save the demo → commit → next.**
 
 | Milestone | Build | Demo and acceptance evidence |
 | --- | --- | --- |
-| R0 | Workspace entries, small `Stage` interface, local Parquet reader/writer, CLI progress, first events and stable source IDs. | Read and write one FineWeb shard. Print document/byte counts and docs/sec; check typed round-trip, stable IDs across batch sizes and bounded buffers. |
+| R0 | Workspace entries, small `Stage` interface, local Parquet reader/writer, CLI progress, first events and stable source IDs. Ingest raw Common Crawl WET and WARC as well as FineWeb Parquet. | Read and write one FineWeb shard. Print document/byte counts and docs/sec; check typed round-trip, stable IDs across batch sizes and bounded buffers. |
 | R1 | Exact dedup with xxh3-128, stable representative, decision rows. | Print rate and wall time; fixture checks same-text duplicates across batch/shard boundaries, different text and canonical order. Report the scope if the first version is shard-local. |
 | R2 | Implement a small fixed-budget Bloom filter for URL/document/paragraph mode. | Chart allocated memory and measured false-positive rate for several sizes; known inserted keys must never report absent. Show paragraph edits separately from document drops. |
 | R3 | MinHash, LSH partition/shuffle, verification and union-find; parallelize proven hot work with Rayon. | Show the five largest near-duplicate clusters side by side. Planted cross-shard and transitive matches land in the expected clusters; report candidate counts, spill and skew, and identical membership across worker counts. |
