@@ -175,7 +175,7 @@ jobs:
       - name: Install snapcraft
         run: sudo snap install snapcraft --classic
       - name: Build the snap
-        run: snapcraft --destructive-mode
+        run: sudo snapcraft --destructive-mode
       - name: Attach the snap to the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
