@@ -52,6 +52,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          # zizmor:ignore[use-trusted-publishing] First publish of a new crate requires an API token; migrate once the crates exist.
           for crate in galactus-kernels galactus-core galactus-cli; do
             published=false
             for attempt in 1 2 3 4 5; do
