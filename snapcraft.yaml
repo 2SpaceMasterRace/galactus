@@ -1,0 +1,34 @@
+name: galactus
+base: core22
+version: "0.1.0" # x-release-please-version
+summary: Clean, filter, deduplicate, and pack text data at very large scale
+description: |
+  Galactus prepares LLM pretraining data: ingest raw crawl text, deduplicate
+  (exact, Bloom, MinHash/LSH, URL, line), apply versioned FineWeb/Gopher
+  quality filters with a content-addressed result cache, and cache results
+  across runs. Output is reproducible Parquet with per-document decisions.
+
+grade: stable
+confinement: strict
+
+parts:
+  galactus:
+    plugin: nil
+    override-build: |
+      set -eu
+      version="$(echo "$SNAPCRAFT_PROJECT_VERSION" | sed 's/^v//')"
+      # The release workflow builds this snap on x86_64; other arches use the
+      # prebuilt tarball installer or cargo install.
+      asset="galactus-v${version}-x86_64-unknown-linux-gnu.tar.gz"
+      url="https://github.com/2SpaceMasterRace/galactus/releases/download/v${version}/${asset}"
+      curl -fsSL -o "${asset}" "${url}"
+      mkdir -p "${SNAPCRAFT_PART_INSTALL}/bin"
+      tar -xzf "${asset}" -C "${SNAPCRAFT_PART_INSTALL}/bin" --strip-components=1 galactus*/galactus
+      chmod +x "${SNAPCRAFT_PART_INSTALL}/bin/galactus"
+
+apps:
+  galactus:
+    command: bin/galactus
+    plugs:
+      - home
+      - removable-media
