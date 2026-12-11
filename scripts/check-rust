@@ -76,9 +76,9 @@ case "${1:-check}" in
     check)
         run cargo fmt --all -- --check
         check_dependencies
-        run cargo clippy --locked -p "$kernels" --all-targets -- -D warnings
-        run cargo doc --locked -p "$kernels" --no-deps
-        run cargo test --locked -p "$kernels"
+        run cargo clippy --locked -p "$kernels" -p galactus-core -p galactus-cli --all-targets -- -D warnings
+        run cargo doc --locked -p "$kernels" -p galactus-core -p galactus-cli --no-deps
+        run cargo test --locked -p "$kernels" -p galactus-core -p galactus-cli
         ;;
     dependencies) check_dependencies ;;
     binding)

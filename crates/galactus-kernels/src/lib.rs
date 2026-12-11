@@ -4,3 +4,9 @@
 
 #![forbid(unsafe_code)]
 #![deny(clippy::cast_possible_truncation)]
+
+mod bloom;
+mod exact;
+
+pub use bloom::{BLOCK_BYTES, BloomError, BloomFilter};
+pub use exact::{ExactIndex, Observation};

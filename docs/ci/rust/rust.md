@@ -3,13 +3,13 @@
 Run fast checks locally and repeat the full PR suite in CI on a clean checkout. Developers and agents can invoke the checks directly without waiting for a Git hook or a push. Local checks use the native Rust toolchain and do not require Nix.
 
 ```sh
-./scripts/check-rust                 # Kernel checks; requires Rustup, Bash and jq
+./scripts/check-rust                 # Rust library and CLI checks; requires Rustup, Bash and jq
 ./scripts/check-rust binding         # Separate check; requires Python for PyO3
 ./scripts/check-rust install cargo-deny
 ./scripts/check-rust deny
 ```
 
-The local command reuses Cargo's `target/` directory and prints each command before running it. To retry a failure, rerun that command from the same checkout. The kernel check doesn't need a Python interpreter.
+The local command reuses Cargo's `target/` directory and prints each command before running it. To retry a failure, rerun that command from the same checkout. The library and CLI checks don't need a Python interpreter.
 
 For the staged checks, install the pinned `pre-commit` version (for example, with `uvx`):
 
@@ -26,7 +26,7 @@ pre-commit run
 - **During PR review:** Run the checks in CI on a clean checkout. Make snapshot diffs and property-test failures easy to find. Review intentional snapshot changes in the PR diff; CI never accepts them automatically.
 - **After merge or on demand:** Run Miri and Kani outside the default PR checks. Enable Kani once there is a harness, a Rust function that describes the property to verify and the bounds to check. The first candidate is packer placement: accepting a document never exceeds the remaining capacity, and rejecting it leaves the bin unchanged.
 - **On a schedule or on demand:** Run longer fuzz campaigns. Save minimized failing inputs so failures can be replayed locally.
-- **At release:** The two Rust crates are private; the native extension ships with the [Python distribution](../python/python.md#python-distribution). The manual distribution workflow owns release tags while Release Please is disabled.
+- **At release:** The Rust crates are private; the native extension ships with the [Python distribution](../python/python.md#python-distribution). The manual distribution workflow owns release tags while Release Please is disabled.
 
 CI failures should say how to reproduce them locally. For a normal check, show the command; for a property or fuzz failure, include the seed or minimized input.
 
