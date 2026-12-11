@@ -9,6 +9,7 @@ mod bloom;
 mod exact;
 mod lines;
 mod minhash;
+pub mod quality;
 
 pub use bloom::{BLOCK_BYTES, BloomError, BloomFilter};
 pub use exact::{ExactIndex, Observation};

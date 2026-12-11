@@ -2,7 +2,9 @@ use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use console::{Color, Style, Term};
-use galactus_core::{BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, UrlStats};
+use galactus_core::{
+    BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, QualityStats, UrlStats,
+};
 use indicatif::{ProgressBar, ProgressStyle};
 
 struct Metric {
@@ -73,6 +75,39 @@ pub(crate) fn exact(path: &Path, stats: &ExactStats) -> io::Result<()> {
         path,
         "documents.parquet  decisions.parquet",
     )
+}
+
+pub(crate) fn quality(path: &Path, stats: &QualityStats) -> io::Result<()> {
+    let rows = stats.rows;
+    summary(
+        "Quality filter",
+        &[
+            Metric::new("Read", count(rows.rows_read)),
+            Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+            Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+            Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+        ],
+        path,
+        "documents.parquet  decisions.parquet  stats.json",
+    )?;
+    let mut out = io::stdout().lock();
+    writeln!(
+        out,
+        "\n{:<31} {:>12} {:>12} {:>12}",
+        "Rule", "Input", "Dropped", "Remaining"
+    )?;
+    for rule in &stats.funnel {
+        writeln!(
+            out,
+            "{:<31} {:>12} {:>12} {:>12}",
+            rule.rule_id,
+            count(rule.input),
+            count(rule.dropped),
+            count(rule.remaining)
+        )?;
+    }
+    Ok(())
 }
 
 pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {

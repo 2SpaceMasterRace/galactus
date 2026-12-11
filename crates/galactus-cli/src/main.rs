@@ -9,12 +9,13 @@ use std::process::ExitCode;
 use anyhow::{Context, ensure};
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor;
-use clap::{Parser, Subcommand};
+use clap::{ArgGroup, Parser, Subcommand, ValueEnum};
 
 use galactus_core::{
     BloomOptions, BloomProgress, ExactOptions, ExactProgress, IngestOptions, LinesOptions,
-    LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, UrlOptions, UrlProgress,
-    bloom_dedup, exact_dedup, ingest, ingest_shards, line_dedup, minhash_dedup, url_dedup,
+    LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, QualityOptions, QualityProgress,
+    QualitySelection, Rule, UrlOptions, UrlProgress, bloom_dedup, exact_dedup, ingest,
+    ingest_shards, line_dedup, minhash_dedup, quality_filter, url_dedup,
 };
 
 mod terminal;
@@ -63,6 +64,37 @@ enum Command {
         #[command(subcommand)]
         method: Dedup,
     },
+    /// Keep documents that pass an explicitly selected set of quality rules.
+    #[command(
+        group(ArgGroup::new("selection").required(true).args(["recipe", "rules"])),
+        after_help = "Examples:\n  galactus filter runs/run-abc runs/ --recipe fineweb-quality-v1\n  galactus filter runs/run-abc runs/ --rules dup-line-frac-v1 --audit"
+    )]
+    Filter {
+        /// A completed Galactus text run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Select an English web recipe.
+        #[arg(long, value_enum)]
+        recipe: Option<QualityRecipe>,
+        /// Run only these comma-separated versioned rule IDs, in order.
+        #[arg(long, value_delimiter = ',', value_name = "RULE_ID")]
+        rules: Vec<Rule>,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = QualityOptions::DEFAULT_BATCH_ROWS)]
+        batch_rows: NonZeroUsize,
+        /// Write all rule scores, including after the first rejection.
+        #[arg(long)]
+        audit: bool,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum QualityRecipe {
+    /// Gopher quality and repetition.
+    GopherV1,
+    /// Gopher repetition and quality, then the FineWeb document rules.
+    FinewebQualityV1,
 }
 
 #[derive(Subcommand)]
@@ -172,6 +204,40 @@ enum Dedup {
 
 fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
+        Command::Filter {
+            input,
+            destination,
+            recipe,
+            rules,
+            batch_rows,
+            audit,
+        } => {
+            let selection = match recipe {
+                Some(QualityRecipe::GopherV1) => QualitySelection::gopher(),
+                Some(QualityRecipe::FinewebQualityV1) => QualitySelection::fineweb(),
+                None => QualitySelection::explicit(rules)?,
+            };
+            let options = QualityOptions {
+                batch_rows,
+                selection,
+                audit,
+            };
+            let bar = terminal::progress("Quality filter");
+            let result = quality_filter(
+                &input,
+                &destination,
+                options,
+                |progress: QualityProgress| {
+                    if bar.length() != Some(progress.rows_total) {
+                        bar.set_length(progress.rows_total);
+                    }
+                    bar.set_position(progress.rows_read);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::quality(&output, &stats).context("write quality filter summary")
+        }
         Command::Ingest {
             mut paths,
             output,

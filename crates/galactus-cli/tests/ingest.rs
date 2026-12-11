@@ -5,7 +5,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Result;
-use arrow_array::{ArrayRef, Float64Array, Int64Array, RecordBatch, StringArray, UInt64Array};
+use arrow_array::{
+    ArrayRef, Float64Array, Int64Array, ListArray, RecordBatch, StringArray, StructArray,
+    UInt64Array,
+};
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
 use parquet::arrow::ArrowWriter;
@@ -44,6 +47,94 @@ fn ingest(input: &Path, output: &Path) -> Command {
     let mut command = cargo_bin_cmd!("galactus");
     command.arg("ingest").arg(input).arg("--output").arg(output);
     command
+}
+
+#[test]
+fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let destination = temp.path().join("filtered");
+    let retained = "fn main() {\n    println!(\"héllo\");\n}";
+    fs::create_dir(&input)?;
+    let columns: [(&str, ArrayRef); 2] = [
+        (
+            "doc_id",
+            Arc::new(StringArray::from(vec!["function", "notes", "assignment"])),
+        ),
+        (
+            "text",
+            Arc::new(StringArray::from(vec![
+                retained,
+                "# export\n# export",
+                "x = 1",
+            ])),
+        ),
+    ];
+    let batch = RecordBatch::try_from_iter(columns)?;
+    let mut writer = ArrowWriter::try_new(
+        File::create(input.join("documents.parquet"))?,
+        batch.schema(),
+        None,
+    )?;
+    writer.write(&batch)?;
+    writer.close()?;
+    fs::write(
+        input.join("manifest.json"),
+        r#"{"schema_version":1,"documents":"documents.parquet","rows":3}"#,
+    )?;
+
+    cargo_bin_cmd!("galactus")
+        .arg("filter")
+        .arg(&input)
+        .arg(&destination)
+        .args(["--rules", "dup-line-frac-v1", "--audit"])
+        .assert()
+        .success();
+    let output = fs::read_dir(destination)?.next().unwrap()?.path();
+    let read = |name: &str| -> Result<RecordBatch> {
+        let file = File::open(output.join(name))?;
+        Ok(ParquetRecordBatchReaderBuilder::try_new(file)?
+            .build()?
+            .next()
+            .unwrap()?)
+    };
+    let documents = read("documents.parquet")?;
+    let decisions = read("decisions.parquet")?;
+    assert_eq!(documents.num_rows(), 2);
+    let texts = documents.column_by_name("text").unwrap();
+    let texts = texts.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(
+        texts.iter().collect::<Vec<_>>(),
+        [Some(retained), Some("x = 1")]
+    );
+    let reasons = decisions.column_by_name("reason").unwrap();
+    let reasons = reasons.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(
+        reasons.iter().collect::<Vec<_>>(),
+        [None, Some("dup-line-frac-v1"), None]
+    );
+    let scores = decisions.column_by_name("rule_scores").unwrap();
+    let scores = scores.as_any().downcast_ref::<ListArray>().unwrap();
+    let scores = scores.value(1);
+    let scores = scores.as_any().downcast_ref::<StructArray>().unwrap();
+    let measured = ["numerator", "denominator"].map(|name| {
+        scores
+            .column_by_name(name)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<UInt64Array>()
+            .unwrap()
+            .value(0)
+    });
+    assert_eq!(
+        measured,
+        [1, 2],
+        "one of the duplicate source's two lines repeats"
+    );
+    let stats: Value = serde_json::from_slice(&fs::read(output.join("stats.json"))?)?;
+    assert_eq!(stats["funnel"][0]["dropped"], 1);
+    assert_eq!(stats["funnel"][0]["remaining"], 2);
+    Ok(())
 }
 
 #[test]

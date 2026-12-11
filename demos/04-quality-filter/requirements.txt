@@ -1,0 +1,9 @@
+datatrove @ git+https://github.com/huggingface/datatrove.git@9c0691e8a4f7f394046075fcb287875725cd6580
+duckdb==2.0.1
+pyarrow==26.0.1
+regex==2026.12.10
+spacy==3.8.11
+tokenizers==0.23.3
+trafilatura==1.11.0
+unicodedata2==18.0.0
+warcio==1.8.2
