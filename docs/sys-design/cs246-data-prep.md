@@ -121,5 +121,11 @@ empirically); n-gram plus LCS ≥ 13 tokens and ≥ 60% coverage (Qwen 2/2.5).
   the R5 survivors at L = 4096 that costs 0.43% more sequences than the
   minimum, which BFD reaches, and keeps memory at K × L tokens instead of
   every token. Documents longer than L are cut the Ding way in both.
+- R8 adds provenance to the packed corpus: `galactus lineage` verifies the
+  run chain and checks document and token conservation; `galactus trace`
+  follows a sequence to its source documents and decisions, or a document
+  back to its sequences. Text byte ranges refer to the text as tokenized.
+  For unchanged UTF-8 WET text, they also identify bytes in the source
+  record's decompressed block, retrievable by its gzip member offset.
 - Text extraction from WARC (R9) comes last; earlier milestones use FineWeb
   (already extracted with trafilatura) or WET.

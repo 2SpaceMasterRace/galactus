@@ -1,0 +1,36 @@
+Lineage
+╭───────────┬────────────────────────────────────────────────╮
+│ Chain     │       ingest → decontaminate → tokenize → pack │
+│ Documents │                                        590,913 │
+│ Packed    │                                        590,898 │
+│ Dropped   │                               15 decontaminate │
+│ Not exact │                                   0 (0 edited) │
+│ Sequences │                                        325,903 │
+│ Spans     │                                        730,110 │
+│ Tokens    │                                  1,329,144,088 │
+│ Conserved │                       every document and token │
+│ Verified  │                           7800.7 MiB in 1.34 s │
+│ Files     │               48.7 MiB lineage, 11.0 MiB spans │
+│ Elapsed   │ 29.54 s (verify 1.34, build 27.50, write 0.61) │
+╰───────────┴────────────────────────────────────────────────╯
+Run: data/demo/r8/measurements/rebuild-1-b9ohew8z/run-1g9Omp
+Files: lineage.parquet  spans.parquet
+Sequence 0
+╭────────┬────────┬──────────────────────────────────────────────────────────────────────────────┬─────────┬──────╮
+│ Offset │ Tokens │ Document                                                                     │ Bytes   │ Text │
+├────────┼────────┼──────────────────────────────────────────────────────────────────────────────┼─────────┼──────┤
+│      0 │  4,096 │ sha256:ecb385aed979a7eb8139d7b07e6d6732d189cf471e7e09ec4d5ffaa06b2a545d:7501 │ 0..9818 │      │
+╰────────┴────────┴──────────────────────────────────────────────────────────────────────────────┴─────────┴──────╯
+Document sha256:ecb385aed979a7eb8139d7b07e6d6732d189cf471e7e09ec4d5ffaa06b2a545d:7501
+╭───────────┬───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ State     │ packed                                                                                                                        │
+│ Decisions │ decontaminate kept                                                                                                            │
+│ URL       │ https://elettromega.it/3-fusibili-e-portafusibili/16251-fusibile-16a-5x20f-362476.html                                        │
+│ Record    │ <urn:uuid:cc88574e-ca38-485d-95fd-b96e0925a1b0>                                                                               │
+│ Source    │ data/demo/common-crawl/CC-MAIN-2024-51/CC-MAIN-20241201162023-20241201192023-00001.warc.wet.gz row 7,501 @ 23,967,739 + 3,397 │
+│ Text      │ 16,408 bytes, the source block byte for byte                                                                                  │
+│ Tokens    │ 6,830                                                                                                                         │
+│ Sequences │ 0, 246516                                                                                                                     │
+│ Read back │ <urn:uuid:cc88574e-ca38-485d-95fd-b96e0925a1b0>, 16,408 bytes, matches the text                                               │
+╰───────────┴───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+Read: 5.5 MiB Parquet + 0.0 MiB source in 584 reads, 19.55 ms

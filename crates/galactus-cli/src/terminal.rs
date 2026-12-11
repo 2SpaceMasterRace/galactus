@@ -4,8 +4,8 @@ use std::path::Path;
 
 use console::{Color, Style, Term, measure_text_width};
 use galactus_core::{
-    BloomStats, DecontaminateStats, ExactStats, IngestStats, LinesStats, MinhashStats, PackStats,
-    QualityStats, TokenizeStats, UrlStats,
+    BloomStats, DecontaminateStats, ExactStats, IngestStats, LineageStats, LinesStats,
+    MinhashStats, PackStats, QualityStats, TokenizeStats, Trace, UrlStats,
 };
 use indicatif::{ProgressBar, ProgressStyle};
 
@@ -355,6 +355,208 @@ pub(crate) fn pack(path: &Path, stats: &PackStats) -> io::Result<()> {
         path,
         "tokenizer.json  sequences.parquet  spans.parquet",
         stats.cached.then_some(stats.elapsed_seconds),
+    )
+}
+
+pub(crate) fn lineage(path: &Path, stats: &LineageStats) -> io::Result<()> {
+    let dropped = if stats.dropped.is_empty() {
+        "0".to_owned()
+    } else {
+        stats
+            .dropped
+            .iter()
+            .map(|(stage, n)| format!("{} {stage}", count(*n)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let metrics = [
+        Metric::new("Chain", stats.chain.join(" → ")),
+        Metric::new("Documents", count(stats.documents)),
+        Metric::new("Packed", count(stats.packed)),
+        Metric::new("Dropped", dropped).color(Color::Yellow),
+        Metric::new(
+            "Not exact",
+            format!("{} ({} edited)", count(stats.inexact), count(stats.edited)),
+        ),
+        Metric::new("Sequences", count(stats.sequences)),
+        Metric::new("Spans", count(stats.spans)),
+        Metric::new("Tokens", count(stats.tokens)),
+        Metric::new("Conserved", "every document and token".to_owned()).color(Color::Cyan),
+        Metric::new(
+            "Verified",
+            format!(
+                "{} in {:.2} s",
+                size(stats.verified_bytes),
+                stats.verify_seconds
+            ),
+        ),
+        Metric::new(
+            "Files",
+            format!(
+                "{} lineage, {} spans",
+                size(stats.lineage_bytes),
+                size(stats.spans_bytes)
+            ),
+        ),
+        Metric::new(
+            "Elapsed",
+            format!(
+                "{:.2} s (verify {:.2}, build {:.2}, write {:.2})",
+                stats.elapsed_seconds,
+                stats.verify_seconds,
+                stats.build_seconds,
+                stats.write_seconds
+            ),
+        ),
+    ];
+    summary(
+        "Lineage",
+        &metrics,
+        path,
+        "lineage.parquet  spans.parquet",
+        None,
+    )
+}
+
+pub(crate) fn trace(trace: &Trace) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    if let Some(id) = trace.sequence_id {
+        writeln!(out, "{}", layout.label(&format!("Sequence {id}")))?;
+    }
+    if !trace.spans.is_empty() {
+        let rows: Vec<_> = trace
+            .spans
+            .iter()
+            .map(|span| {
+                [
+                    Cell::number(count(u64::from(span.seq_offset)), Color::Cyan),
+                    Cell::number(count(u64::from(span.length)), ACCENT),
+                    Cell::plain(escape_controls(&span.doc_id)),
+                    Cell::plain(format!(
+                        "{}..{}{}",
+                        span.byte_start,
+                        span.byte_end,
+                        if span.eos { " +EOS" } else { "" }
+                    )),
+                    Cell::plain(escape_controls(&span.preview.replace('\n', " "))),
+                ]
+            })
+            .collect();
+        layout.headed_table(
+            &mut out,
+            ["Offset", "Tokens", "Document", "Bytes", "Text"],
+            &rows,
+        )?;
+    }
+    for doc in &trace.documents {
+        writeln!(
+            out,
+            "{}",
+            layout.label(&format!("Document {}", escape_controls(&doc.doc_id)))
+        )?;
+        let decisions = doc
+            .decisions
+            .iter()
+            .map(|d| {
+                let mut text = format!("{} {}", d.stage, if d.kept { "kept" } else { "dropped" });
+                if let Some(reason) = &d.reason {
+                    text.push_str(&format!(" ({reason})"));
+                }
+                if let Some(rep) = &d.representative_doc_id {
+                    text.push_str(&format!(" → {rep}"));
+                }
+                text
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        let state = match &doc.end_stage {
+            Some(stage) => format!("{} by {stage}", doc.end_state),
+            None => doc.end_state.clone(),
+        };
+        let opt = |v: Option<u64>| v.map_or_else(|| "—".to_owned(), count);
+        let mut rows = vec![
+            [Cell::label("State"), Cell::plain(state)],
+            [
+                Cell::label("Decisions"),
+                Cell::plain(if decisions.is_empty() {
+                    "—".to_owned()
+                } else {
+                    decisions
+                }),
+            ],
+            [
+                Cell::label("URL"),
+                Cell::plain(escape_controls(doc.url.as_deref().unwrap_or("—"))),
+            ],
+            [
+                Cell::label("Record"),
+                Cell::plain(escape_controls(doc.record_id.as_deref().unwrap_or("—"))),
+            ],
+            [
+                Cell::label("Source"),
+                Cell::plain(format!(
+                    "{} row {} @ {} + {}",
+                    escape_controls(doc.source_path.as_deref().unwrap_or("—")),
+                    count(doc.source_row),
+                    opt(doc.record_offset),
+                    opt(doc.record_length)
+                )),
+            ],
+            [
+                Cell::label("Text"),
+                Cell::plain(format!(
+                    "{} bytes, {}",
+                    opt(doc.text_bytes),
+                    match doc.text_exact {
+                        Some(true) => "the source block byte for byte",
+                        Some(false) => "not the source block (edited or lossy UTF-8)",
+                        None => "no source block",
+                    }
+                )),
+            ],
+            [
+                Cell::label("Tokens"),
+                Cell::plain(opt(doc.tokens.map(u64::from))),
+            ],
+            [
+                Cell::label("Sequences"),
+                Cell::plain(if doc.sequences.is_empty() {
+                    "—".to_owned()
+                } else {
+                    doc.sequences
+                        .iter()
+                        .map(u64::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                }),
+            ],
+        ];
+        if let Some(source) = &doc.source {
+            rows.push([
+                Cell::label("Read back"),
+                Cell::plain(format!(
+                    "{}, {} bytes{}",
+                    escape_controls(&source.record_id),
+                    count(source.block_bytes),
+                    match source.matches_text {
+                        Some(true) => ", matches the text",
+                        Some(false) => ", DIFFERS from the text",
+                        None => "",
+                    }
+                )),
+            ]);
+        }
+        layout.record(&mut out, &rows)?;
+    }
+    writeln!(
+        out,
+        "{} {} Parquet + {} source in {} reads, {:.2} ms",
+        layout.label("Read:"),
+        size(trace.io.parquet_bytes),
+        size(trace.io.source_bytes),
+        trace.io.reads,
+        trace.io.seconds * 1e3
     )
 }
 

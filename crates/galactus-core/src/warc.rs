@@ -6,7 +6,7 @@
 //! keeps one line buffer and one block buffer and reuses both, so a record
 //! costs no allocation after the largest block has been seen.
 
-use std::io::{BufRead, Read};
+use std::io::{BufRead, BufReader, Read};
 
 use anyhow::{Context, Result, bail, ensure};
 
@@ -153,6 +153,102 @@ impl<R: BufRead> WarcReader<R> {
     }
 }
 
+/// Where one WARC record sits in a gzip file: the compressed byte range of
+/// the gzip member that holds it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Member {
+    pub(crate) offset: u64,
+    pub(crate) length: u64,
+}
+
+/// Reads a `.warc.gz` file one gzip member at a time, as Common Crawl writes
+/// it: one record per member, so a record can be read back by seeking to its
+/// member's offset (what warcio and the CC index do). A member holding more
+/// than one record is refused, because its records would share one locator.
+pub(crate) struct MemberReader<R> {
+    input: Counting<R>,
+}
+
+/// A gzip member shared by several records cannot locate one of them.
+#[derive(Debug)]
+pub(crate) struct MultipleRecords(u64);
+
+impl std::fmt::Display for MultipleRecords {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "gzip member at byte {} holds more than one WARC record",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for MultipleRecords {}
+
+impl<R: BufRead> MemberReader<R> {
+    pub(crate) fn new(input: R) -> Self {
+        Self {
+            input: Counting {
+                inner: input,
+                position: 0,
+            },
+        }
+    }
+
+    /// Read the next record and its member. Returns `None` at a clean end.
+    pub(crate) fn next_into(&mut self, record: &mut Record) -> Result<Option<Member>> {
+        let offset = self.input.position;
+        if self.input.fill_buf().context("read gzip input")?.is_empty() {
+            return Ok(None);
+        }
+        {
+            let decoder = flate2::bufread::GzDecoder::new(&mut self.input);
+            let mut records = WarcReader::new(BufReader::new(decoder));
+            let context = || format!("read gzip member at byte {offset}");
+            ensure!(
+                records.next_into(record).with_context(context)?,
+                "gzip member at byte {offset} holds no WARC record"
+            );
+            // Consume the separators and check the gzip trailer. A second
+            // header invalidates the locator without inflating its block.
+            while records.read_line().with_context(context)? {
+                if !records.line.trim_ascii().is_empty() {
+                    return Err(MultipleRecords(offset).into());
+                }
+            }
+        }
+        Ok(Some(Member {
+            offset,
+            length: self.input.position - offset,
+        }))
+    }
+}
+
+/// Counts the bytes a `BufRead` consumer takes.
+struct Counting<R> {
+    inner: R,
+    position: u64,
+}
+
+impl<R: BufRead> Read for Counting<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.position += read as u64;
+        Ok(read)
+    }
+}
+
+impl<R: BufRead> BufRead for Counting<R> {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        self.inner.fill_buf()
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.position += amount as u64;
+        self.inner.consume(amount);
+    }
+}
+
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
@@ -161,9 +257,12 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{BufReader, Write};
+
+    use flate2::{Compression, write::GzEncoder};
     use proptest::prelude::*;
 
-    use super::{Record, WarcReader};
+    use super::{Member, MemberReader, Record, WarcReader};
 
     fn record(kind: &str, uri: Option<&str>, block: &[u8]) -> Vec<u8> {
         let mut out = format!("WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Record-ID: <urn:uuid:x>\r\n");
@@ -175,6 +274,62 @@ mod tests {
         out.extend_from_slice(block);
         out.extend_from_slice(b"\r\n\r\n");
         out
+    }
+
+    #[test]
+    fn gzip_locations_delimit_independently_readable_records() -> anyhow::Result<()> {
+        let first = record("warcinfo", None, b"isPartOf: CC\r\n");
+        let second = record(
+            "conversion",
+            Some("https://example.org/"),
+            "zażółć".as_bytes(),
+        );
+        let compress = |bytes: &[u8]| -> std::io::Result<Vec<u8>> {
+            let mut gzip = GzEncoder::new(Vec::new(), Compression::fast());
+            gzip.write_all(bytes)?;
+            gzip.finish()
+        };
+        let first_gzip = compress(&first)?;
+        let second_gzip = compress(&second)?;
+        let input = [first_gzip.as_slice(), second_gzip.as_slice()].concat();
+        // The underlying buffer can read past the member, but its locator cannot.
+        let mut reader = MemberReader::new(BufReader::new(input.as_slice()));
+        let mut parsed = Record::default();
+        let mut offset = 0;
+        for (gzip, block) in [
+            (&first_gzip, b"isPartOf: CC\r\n".as_slice()),
+            (&second_gzip, "zażółć".as_bytes()),
+        ] {
+            let location = reader.next_into(&mut parsed)?;
+            assert_eq!(
+                location,
+                Some(Member {
+                    offset: offset as u64,
+                    length: gzip.len() as u64
+                }),
+                "gzip member at byte {offset}"
+            );
+            assert_eq!(&parsed.block, block, "record at byte {offset}");
+            let end = offset + gzip.len();
+            let mut seeked = MemberReader::new(&input[offset..end]);
+            assert!(seeked.next_into(&mut parsed)?.is_some());
+            assert_eq!(&parsed.block, block, "record read from its gzip range");
+            assert_eq!(seeked.next_into(&mut parsed)?, None);
+            offset = end;
+        }
+        assert_eq!(reader.next_into(&mut parsed)?, None);
+
+        let together = compress(&[first, second].concat())?;
+        let error = MemberReader::new(together.as_slice())
+            .next_into(&mut parsed)
+            .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("holds more than one WARC record"),
+            "{error:#}"
+        );
+        Ok(())
     }
 
     /// A record's type, URI and block.

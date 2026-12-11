@@ -677,6 +677,7 @@ dependencies = [
  "arrow-array",
  "arrow-schema",
  "arrow-select",
+ "bytes",
  "flate2",
  "galactus-kernels",
  "parquet",

@@ -10,6 +10,7 @@ use parquet::basic::{Compression, ZstdLevel};
 use parquet::file::properties::{WriterProperties, WriterPropertiesBuilder};
 use serde::Serialize;
 
+use crate::cache::sha256_file;
 use crate::ingest::Source;
 use crate::{IngestOptions, IngestStats};
 
@@ -47,7 +48,7 @@ struct Manifest<'a> {
     documents: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     source: Option<&'a Path>,
-    sources: &'a [Source<'a>],
+    sources: &'a [Source],
     input_sha256: &'a str,
     rows: u64,
     batch_rows: usize,
@@ -142,7 +143,7 @@ impl RunOutput {
 
     pub(crate) fn commit(
         self,
-        sources: &[Source<'_>],
+        sources: &[Source],
         options: IngestOptions,
         stats: &IngestStats,
     ) -> Result<()> {
@@ -150,7 +151,7 @@ impl RunOutput {
             schema_version: SCHEMA_VERSION,
             documents: DOCUMENTS,
             source: match sources {
-                [source] => Some(source.path),
+                [source] => Some(source.path.as_path()),
                 _ => None,
             },
             sources,
@@ -173,7 +174,8 @@ impl RunOutput {
             .sync_all()
             .context("sync events.jsonl")?;
         write_json(&self.dir, "stats.json", stats)?;
-        write_json(&self.dir, ".manifest.tmp", manifest)?;
+        let manifest = with_digests(&self.dir, manifest)?;
+        write_json(&self.dir, ".manifest.tmp", &manifest)?;
         // Readers use the manifest as the commit point, never the presence of
         // documents.parquet. Publish it only after the other files are synced.
         sync_directory(&self.dir)?;
@@ -183,6 +185,60 @@ impl RunOutput {
         )
         .with_context(|| format!("publish {}", self.dir.display()))
     }
+}
+
+/// The manifest plus the digests that chain runs together:
+///
+/// - `files`: SHA-256 of every file the run publishes except `events.jsonl`
+///   (events are expected to differ on a rerun);
+/// - for a stage that read another run (`input`), `input_file` (the first of
+///   `tokens`, `documents`, or `sequences` in that manifest) and that file's
+///   `input_sha256`. `galactus lineage` checks both before trusting a chain.
+///
+/// Hashing reads every output once more: about 1.5 s per GB on an M5.
+fn with_digests(dir: &Path, manifest: &impl Serialize) -> Result<serde_json::Value> {
+    use rayon::prelude::*;
+    use serde_json::Value;
+
+    let mut value = serde_json::to_value(manifest).context("encode manifest")?;
+    let Value::Object(map) = &mut value else {
+        return Ok(value);
+    };
+    let mut names = Vec::new();
+    for entry in fs::read_dir(dir).with_context(|| format!("read {}", dir.display()))? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.file_type()?.is_file()
+            && !matches!(name.as_str(), "events.jsonl" | ".manifest.tmp")
+        {
+            names.push(name);
+        }
+    }
+    names.sort();
+    let digests = names
+        .par_iter()
+        .map(|name| Ok((name.clone(), Value::String(sha256_file(&dir.join(name))?))))
+        .collect::<Result<Vec<_>>>()?
+        .into_iter()
+        .collect();
+    map.insert("files".to_owned(), Value::Object(digests));
+    if let Some(Value::String(input)) = map.get("input") {
+        let input = PathBuf::from(input);
+        let path = input.join("manifest.json");
+        let upstream: Value = serde_json::from_slice(
+            &fs::read(&path).with_context(|| format!("read {}", path.display()))?,
+        )
+        .with_context(|| format!("parse {}", path.display()))?;
+        let file = ["tokens", "documents", "sequences"]
+            .into_iter()
+            .find_map(|key| upstream.get(key).and_then(Value::as_str))
+            .with_context(|| format!("{} names no tokens, documents or sequences", path.display()))?
+            .to_owned();
+        let sha256 = sha256_file(&input.join(&file))?;
+        map.insert("input_file".to_owned(), Value::String(file));
+        map.insert("input_sha256".to_owned(), Value::String(sha256));
+    }
+    Ok(value)
 }
 
 pub(crate) fn finish_parquet(writer: ArrowWriter<File>, name: &str) -> Result<u64> {
