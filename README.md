@@ -20,8 +20,11 @@ You write a pipeline once and run it anywhere: on a laptop, on a Slurm cluster o
   * [Runs where your data is](#4-runs-where-your-data-is)
 * [Install](#install)
   * [Prebuilt binary (Linux, macOS, Windows)](#prebuilt-binary-linux-macos-windows)
+  * [Homebrew](#homebrew)
   * [Cargo](#cargo)
   * [Nix](#nix)
+  * [Snap](#snap)
+  * [Scoop (Windows)](#scoop-windows)
   * [uv (Python distribution)](#uv-python-distribution)
   * [asdf](#asdf)
   * [From source](#from-source)
@@ -126,6 +129,14 @@ curl --proto '=https' --tlsv1.2 -sSf https://github.com/2SpaceMasterRace/galactu
 
 This downloads the latest [release](https://github.com/2SpaceMasterRace/galactus/releases) binary for your platform, verifies its SHA-256 checksum, and installs it to `~/.local/bin` (override with `GALACTUS_INSTALL_DIR`, pin a version with `GALACTUS_VERSION=v0.2.0`).
 
+### Homebrew
+
+```bash
+brew tap 2SpaceMasterRace/galactus
+brew trust 2SpaceMasterRace/galactus   # newer Homebrew asks for this
+brew install galactus
+```
+
 ### Cargo
 
 ```bash
@@ -142,6 +153,21 @@ From a checkout, or directly from GitHub:
 nix run github:2SpaceMasterRace/galactus   # try it without installing
 nix profile install github:2SpaceMasterRace/galactus
 nix build .#galactus                       # inside a checkout
+```
+
+### Snap
+
+```bash
+sudo snap install galactus
+```
+
+Until the snap is published to the Snap Store, install the `.snap` attached to the latest [release](https://github.com/2SpaceMasterRace/galactus/releases) instead: `sudo snap install --dangerous galactus_*.snap`.
+
+### Scoop (Windows)
+
+```powershell
+scoop bucket add galactus https://github.com/2SpaceMasterRace/scoop-bucket
+scoop install galactus
 ```
 
 ### uv (Python distribution)

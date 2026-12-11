@@ -160,6 +160,74 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  snap:
+    name: Build snap
+    if: github.event_name == 'release' || inputs.publish
+    needs: binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install snapcraft
+        run: sudo snap install snapcraft --classic
+      - name: Build the snap
+        run: snapcraft --destructive-mode
+      - name: Attach the snap to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
+        run: gh release upload "$TAG_NAME" galactus_*.snap --clobber
+      - name: Check Snap Store credentials
+        id: creds
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          if [[ -n "$SNAPCRAFT_STORE_CREDENTIALS" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::SNAPCRAFT_STORE_CREDENTIALS not set; skipping Snap Store upload."
+          fi
+      - name: Publish to the Snap Store
+        if: steps.creds.outputs.present == 'true'
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: snapcraft upload galactus_*.snap --release stable
+
+  update-taps:
+    name: Update Homebrew tap and Scoop bucket
+    if: github.event_name == 'release' || inputs.publish
+    needs: binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check packaging token
+        id: tap
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          if [[ -n "$TAP_TOKEN" ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::TAP_TOKEN not set; homebrew-galactus and scoop-bucket not updated."
+          fi
+      - name: Update tap and bucket
+        if: steps.tap.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
+        run: ./scripts/update-packaging.sh "$TAG_NAME"
+
   installer:
     name: Attach install.sh to the release
     if: github.event_name == 'release' || inputs.publish
