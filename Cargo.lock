@@ -525,7 +525,7 @@ dependencies = [
 
 [[package]]
 name = "galactus-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -544,7 +544,7 @@ dependencies = [
 
 [[package]]
 name = "galactus-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -564,7 +564,7 @@ dependencies = [
 
 [[package]]
 name = "galactus-kernels"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "unicode-normalization",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "galactus-py"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "pyo3",
 ]
