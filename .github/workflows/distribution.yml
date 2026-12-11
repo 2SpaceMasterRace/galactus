@@ -58,8 +58,11 @@ jobs:
         env:
           MATURIN_PEP517_ARGS: --locked --compatibility manylinux_2_39
           VERSION: ${{ steps.version.outputs.value }}
+        # Build both from the checkout. maturin's sdist keeps only galactus-py
+        # but ships the workspace Cargo.lock, so a wheel built from the sdist
+        # with --locked fails when cargo prunes the other crates' entries.
         run: |
-          uv build --no-sources --no-create-gitignore --out-dir "$RUNNER_TEMP/dist"
+          uv build --no-sources --no-create-gitignore --sdist --wheel --out-dir "$RUNNER_TEMP/dist"
           cd "$RUNNER_TEMP/dist"
           shopt -s nullglob
           sdist="galactus_py-$VERSION.tar.gz"
