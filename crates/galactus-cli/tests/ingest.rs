@@ -224,3 +224,49 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
     assert!(!run.join("manifest.json").exists());
     Ok(())
 }
+
+#[test]
+fn dedup_bloom_cuts_repeated_paragraphs_and_rejects_a_zero_filter() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let ingested = temp.path().join("ingested");
+    let completed = temp.path().join("bloom");
+    write_shard(&input, ["intro\n\nfooter", "body\n\nfooter", "footer"])?;
+    ingest(&input, &ingested).assert().success();
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "bloom"])
+        .arg(&ingested)
+        .arg(&completed)
+        .args(["--scope", "paragraph", "--filter-mib", "1", "--audit"])
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(
+        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nEdited: 1\nParagraphs cut: 2"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("Measured FP: 0.0000% (0)"), "{stdout}");
+    let run = fs::read_dir(&completed)?
+        .next()
+        .expect("one Bloom run")?
+        .path();
+    let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
+    assert_eq!(manifest["operation"], json!("bloom"));
+    assert_eq!(manifest["rows"], json!(2));
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "bloom"])
+        .arg(&ingested)
+        .arg(temp.path().join("never"))
+        .args(["--filter-mib", "0"])
+        .assert()
+        .code(1);
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(
+        stderr.contains("--filter-mib must be at least 1"),
+        "{stderr}"
+    );
+    assert!(!temp.path().join("never").exists());
+    Ok(())
+}

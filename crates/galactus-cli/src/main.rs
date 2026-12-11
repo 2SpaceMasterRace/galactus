@@ -11,7 +11,8 @@ use clap::builder::Styles;
 use clap::builder::styling::AnsiColor;
 use clap::{Parser, Subcommand};
 use galactus_core::{
-    ExactOptions, ExactProgress, IngestOptions, exact_dedup, ingest, ingest_shards,
+    BloomOptions, BloomProgress, BloomScope, ExactOptions, ExactProgress, IngestOptions,
+    bloom_dedup, exact_dedup, ingest, ingest_shards,
 };
 
 mod terminal;
@@ -76,6 +77,28 @@ enum Dedup {
         /// Maximum number of distinct texts held in the index.
         #[arg(long, default_value_t = ExactOptions::default().max_entries)]
         max_entries: NonZeroUsize,
+    },
+    /// Drop or edit probable repeats with a fixed-size Bloom filter.
+    #[command(
+        after_help = "Examples:\n  galactus dedup bloom runs/run-abc runs/ --scope paragraph\n  galactus dedup bloom runs/run-abc runs/ --filter-mib 16 --audit"
+    )]
+    Bloom {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// What counts as one key: document, url or paragraph.
+        #[arg(long, default_value_t = BloomOptions::default().scope)]
+        scope: BloomScope,
+        /// Filter size in MiB. About 11 bits per distinct key gives 1% false positives.
+        #[arg(long, default_value_t = BloomOptions::default().filter_bytes.get() >> 20)]
+        filter_mib: usize,
+        /// Count false positives against an exact set of keys (uses more memory).
+        #[arg(long)]
+        audit: bool,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = BloomOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
     },
 }
 
@@ -145,6 +168,43 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             bar.finish_and_clear();
             let (output, stats) = result?;
             terminal::exact(&output, &stats).context("write exact dedup summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Bloom {
+                    input,
+                    destination,
+                    scope,
+                    filter_mib,
+                    audit,
+                    batch_rows,
+                },
+        } => {
+            let filter_bytes = filter_mib
+                .checked_mul(1 << 20)
+                .and_then(NonZeroUsize::new)
+                .context("--filter-mib must be at least 1 and fit in memory addresses")?;
+            let bar = terminal::progress("Bloom dedup");
+            let result = bloom_dedup(
+                &input,
+                &destination,
+                BloomOptions {
+                    batch_rows,
+                    scope,
+                    filter_bytes,
+                    audit,
+                },
+                |progress: BloomProgress| {
+                    if bar.length() != Some(progress.rows_total) {
+                        bar.set_length(progress.rows_total);
+                    }
+                    bar.set_position(progress.rows_read);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::bloom(&output, &stats).context("write Bloom dedup summary")?;
             Ok(())
         }
     }

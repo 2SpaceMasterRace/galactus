@@ -493,10 +493,12 @@ dependencies = [
  "arrow-select",
  "galactus-kernels",
  "parquet",
+ "proptest",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
+ "xxhash-rust",
 ]
 
 [[package]]

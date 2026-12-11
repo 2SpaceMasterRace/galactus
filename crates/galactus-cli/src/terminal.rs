@@ -2,7 +2,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use console::{Color, Style, Term};
-use galactus_core::{ExactStats, IngestStats};
+use galactus_core::{BloomScope, BloomStats, ExactStats, IngestStats};
 use indicatif::{ProgressBar, ProgressStyle};
 
 struct Metric {
@@ -70,6 +70,44 @@ pub(crate) fn exact(path: &Path, stats: &ExactStats) -> io::Result<()> {
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
+        path,
+        "documents.parquet  decisions.parquet",
+    )
+}
+
+pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
+    let rows = stats.rows;
+    let mut metrics = vec![
+        Metric::new("Read", count(rows.rows_read)),
+        Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+        Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+    ];
+    if stats.scope == BloomScope::Paragraph {
+        metrics.push(Metric::new("Edited", count(rows.rows_edited)).color(Color::Yellow));
+        metrics.push(Metric::new("Paragraphs cut", count(rows.keys_repeated)).color(Color::Yellow));
+    }
+    metrics.extend([
+        Metric::new("Filter", size(stats.filter_bytes as u64)),
+        Metric::new("Bits/key", format!("{:.1}", stats.bits_per_key)),
+        Metric::new("Est. FP", percent(stats.estimated_false_positive_rate)),
+    ]);
+    if let Some(audit) = stats.audit {
+        metrics.push(Metric::new(
+            "Measured FP",
+            format!(
+                "{} ({})",
+                percent(audit.measured_false_positive_rate),
+                count(audit.false_positives)
+            ),
+        ));
+    }
+    metrics.extend([
+        Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+        Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+    ]);
+    summary(
+        &format!("Bloom dedup ({})", stats.scope),
+        &metrics,
         path,
         "documents.parquet  decisions.parquet",
     )
@@ -192,6 +230,10 @@ fn rate(rows: u64, seconds: f64) -> String {
 
 fn size(bytes: u64) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))
+}
+
+fn percent(fraction: f64) -> String {
+    format!("{:.4}%", 100.0 * fraction)
 }
 
 fn escape_controls(text: &str) -> String {
