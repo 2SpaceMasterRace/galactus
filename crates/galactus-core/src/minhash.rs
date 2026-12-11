@@ -616,7 +616,8 @@ struct Spill<'a> {
     buffer: Vec<Entry>,
     capacity: usize,
     dir: &'a Path,
-    runs: Vec<PathBuf>,
+    /// Each run's file and row count.
+    runs: Vec<(PathBuf, u64)>,
     rows: u64,
     bytes: u64,
 }
@@ -660,8 +661,8 @@ impl<'a> Spill<'a> {
         out.flush()
             .with_context(|| format!("write {}", path.display()))?;
         self.bytes += (self.buffer.len() * ENTRY_BYTES) as u64;
+        self.runs.push((path, self.buffer.len() as u64));
         self.buffer.clear();
-        self.runs.push(path);
         Ok(())
     }
 
@@ -702,21 +703,25 @@ impl<'a> Spill<'a> {
             let mut readers = self
                 .runs
                 .iter()
-                .map(|path| {
-                    Ok(BufReader::new(
-                        File::open(path).with_context(|| format!("open {}", path.display()))?,
-                    ))
+                .map(|(path, rows)| {
+                    let file =
+                        File::open(path).with_context(|| format!("open {}", path.display()))?;
+                    Ok(RunReader {
+                        input: BufReader::new(file),
+                        left: *rows,
+                        path,
+                    })
                 })
                 .collect::<Result<Vec<_>>>()?;
             let mut heap = BinaryHeap::new();
             for (run, reader) in readers.iter_mut().enumerate() {
-                if let Some(entry) = read_entry(reader)? {
+                if let Some(entry) = reader.next()? {
                     heap.push(Reverse((entry, run)));
                 }
             }
             while let Some(Reverse((entry, run))) = heap.pop() {
                 next(entry, &mut group, &mut buckets);
-                if let Some(entry) = read_entry(&mut readers[run])? {
+                if let Some(entry) = readers[run].next()? {
                     heap.push(Reverse((entry, run)));
                 }
             }
@@ -726,12 +731,25 @@ impl<'a> Spill<'a> {
     }
 }
 
-fn read_entry(reader: &mut impl Read) -> Result<Option<Entry>> {
-    let mut bytes = [0; ENTRY_BYTES];
-    match reader.read_exact(&mut bytes) {
-        Ok(()) => Ok(Some(Entry::from_bytes(bytes))),
-        Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => Ok(None),
-        Err(error) => Err(error).context("read spilled band rows"),
+/// One spilled run, read back row by row. A run shorter than the rows
+/// written to it is an error, never a silent end.
+struct RunReader<'a> {
+    input: BufReader<File>,
+    left: u64,
+    path: &'a Path,
+}
+
+impl RunReader<'_> {
+    fn next(&mut self) -> Result<Option<Entry>> {
+        if self.left == 0 {
+            return Ok(None);
+        }
+        let mut bytes = [0; ENTRY_BYTES];
+        self.input.read_exact(&mut bytes).with_context(|| {
+            format!("read {} with {} rows left", self.path.display(), self.left)
+        })?;
+        self.left -= 1;
+        Ok(Some(Entry::from_bytes(bytes)))
     }
 }
 
