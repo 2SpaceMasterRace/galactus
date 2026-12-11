@@ -13,8 +13,8 @@ use clap::{Parser, Subcommand};
 
 use galactus_core::{
     BloomOptions, BloomProgress, ExactOptions, ExactProgress, IngestOptions, LinesOptions,
-    LinesProgress, UrlOptions, UrlProgress, bloom_dedup, exact_dedup, ingest, ingest_shards,
-    line_dedup, url_dedup,
+    LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, UrlOptions, UrlProgress,
+    bloom_dedup, exact_dedup, ingest, ingest_shards, line_dedup, minhash_dedup, url_dedup,
 };
 
 mod terminal;
@@ -97,6 +97,43 @@ enum Dedup {
         count_false_positives: bool,
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = BloomOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+    },
+    /// Drop near-duplicate documents: MinHash LSH, then exact Jaccard inside each cluster.
+    #[command(
+        after_help = "Each cluster keeps its smallest doc_id. Probability that two documents with Jaccard s share a band: 1 - (1 - s^rows)^bands.\n\nExamples:\n  galactus dedup minhash runs/run-abc runs/\n  galactus dedup minhash runs/run-abc runs/ --sample-pairs 20"
+    )]
+    Minhash {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Words per shingle.
+        #[arg(long, default_value_t = MinhashOptions::default().shingle_words)]
+        shingle_words: NonZeroUsize,
+        /// LSH bands.
+        #[arg(long, default_value_t = MinhashOptions::default().bands)]
+        bands: NonZeroUsize,
+        /// MinHash values per band.
+        #[arg(long, default_value_t = MinhashOptions::default().rows)]
+        rows: NonZeroUsize,
+        /// Exact Jaccard at or above which candidates are duplicates; 0 trusts the bands.
+        #[arg(long, default_value_t = MinhashOptions::default().threshold)]
+        threshold: f64,
+        /// Seeds the hash functions.
+        #[arg(long, default_value_t = MinhashOptions::default().seed)]
+        seed: u64,
+        /// Memory in MiB for band rows before they spill to disk.
+        #[arg(long, default_value_t = MinhashOptions::default().memory_bytes.get() >> 20)]
+        memory_mib: usize,
+        /// Worker threads [default: all cores]. Results do not depend on it.
+        #[arg(long)]
+        threads: Option<NonZeroUsize>,
+        /// Write this many candidate pairs per 0.1 similarity band to pairs.parquet.
+        #[arg(long)]
+        sample_pairs: Option<NonZeroUsize>,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = MinhashOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
     },
     /// Keep the newest copy of each URL, by date.
@@ -234,6 +271,59 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             bar.finish_and_clear();
             let (output, stats) = result?;
             terminal::bloom(&output, &stats).context("write Bloom dedup summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Minhash {
+                    input,
+                    destination,
+                    shingle_words,
+                    bands,
+                    rows,
+                    threshold,
+                    seed,
+                    memory_mib,
+                    threads,
+                    sample_pairs,
+                    batch_rows,
+                },
+        } => {
+            ensure!(
+                (0.0..=1.0).contains(&threshold),
+                "--threshold must be between 0 and 1"
+            );
+            let memory_bytes = memory_mib
+                .checked_mul(1 << 20)
+                .and_then(NonZeroUsize::new)
+                .context("--memory-mib must be at least 1 and fit in memory addresses")?;
+            let bar = terminal::progress("Signatures");
+            let result = minhash_dedup(
+                &input,
+                &destination,
+                MinhashOptions {
+                    batch_rows,
+                    shingle_words,
+                    bands,
+                    rows,
+                    threshold,
+                    seed,
+                    memory_bytes,
+                    threads,
+                    sample_pairs,
+                },
+                |progress: MinhashProgress| {
+                    bar.set_message(match progress.phase {
+                        MinhashPhase::Signatures => "Signatures",
+                        MinhashPhase::Verify => "Verifying",
+                        MinhashPhase::Write => "Writing",
+                    });
+                    terminal::advance(&bar, progress.rows_total, progress.rows_done);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::minhash(&output, &stats).context("write MinHash dedup summary")?;
             Ok(())
         }
         Command::Dedup {

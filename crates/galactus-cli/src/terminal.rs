@@ -2,7 +2,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use console::{Color, Style, Term};
-use galactus_core::{BloomStats, ExactStats, IngestStats, LinesStats, UrlStats};
+use galactus_core::{BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, UrlStats};
 use indicatif::{ProgressBar, ProgressStyle};
 
 struct Metric {
@@ -141,6 +141,46 @@ pub(crate) fn lines(path: &Path, stats: &LinesStats) -> io::Result<()> {
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
+        path,
+        "documents.parquet  decisions.parquet",
+    )
+}
+
+pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
+    let rows = stats.rows;
+    let mut metrics = vec![
+        Metric::new("Read", count(rows.rows_total)),
+        Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+        Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+        Metric::new("Clusters", count(stats.clusters)),
+        Metric::new("Candidates", count(stats.candidate_documents)),
+        Metric::new("Pairs compared", count(stats.pairs_compared)),
+        Metric::new("No shingles", count(stats.documents_without_shingles)),
+        Metric::new("Largest bucket", count(stats.largest_bucket)),
+    ];
+    if stats.spill_runs > 0 {
+        metrics.push(Metric::new(
+            "Spilled",
+            format!(
+                "{} in {} runs",
+                size(stats.spill_bytes),
+                count(stats.spill_runs)
+            ),
+        ));
+    }
+    metrics.extend([
+        Metric::new(
+            "Elapsed",
+            format!(
+                "{:.2} s (signatures {:.2}, verify {:.2})",
+                stats.elapsed_seconds, stats.signature_seconds, stats.verify_seconds
+            ),
+        ),
+        Metric::new("Throughput", rate(rows.rows_total, stats.elapsed_seconds)),
+    ]);
+    summary(
+        "MinHash dedup",
+        &metrics,
         path,
         "documents.parquet  decisions.parquet",
     )

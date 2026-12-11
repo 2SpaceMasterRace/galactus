@@ -20,12 +20,41 @@ use xxhash_rust::xxh64::xxh64;
 const PUNCTUATION: &str =
     "!/—”:％１<&(、━\\【#%「」，】；+^]~“《„';’{|∶´[=-`*．（–？！：$～«>,><》)?）。…@_.\"}►»";
 
+/// ASCII bytes in `PUNCTUATION` or the control ranges, as a bitmap.
+const ASCII_PUNCTUATION: u128 = {
+    let mut bits = 0_u128;
+    let mut c = 0;
+    while c < 128 {
+        if c < 9 || (c >= 11 && c < 32) || c == 127 {
+            bits |= 1 << c;
+        }
+        c += 1;
+    }
+    let bytes = PUNCTUATION.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] < 128 {
+            bits |= 1 << bytes[i];
+        }
+        i += 1;
+    }
+    bits
+};
+
 fn is_punctuation(c: char) -> bool {
-    matches!(c as u32, 0..9 | 11..32 | 127..160) || PUNCTUATION.contains(c)
+    match u32::from(c) {
+        ascii @ 0..128 => ASCII_PUNCTUATION & (1 << ascii) != 0,
+        128..160 => true,
+        _ => PUNCTUATION.contains(c),
+    }
 }
 
 fn is_decimal(c: char) -> bool {
-    c.general_category() == GeneralCategory::DecimalNumber
+    if c.is_ascii() {
+        c.is_ascii_digit()
+    } else {
+        c.general_category() == GeneralCategory::DecimalNumber
+    }
 }
 
 /// Separators that join two digit runs into one number.
@@ -75,10 +104,14 @@ pub fn normalize(text: &str, out: &mut String) {
         if start > 0 {
             out.push(' ');
         }
-        out.extend(
-            word.nfd()
-                .filter(|c| c.general_category() != GeneralCategory::NonspacingMark),
-        );
+        if word.is_ascii() {
+            out.push_str(word);
+        } else {
+            out.extend(
+                word.nfd()
+                    .filter(|c| c.general_category() != GeneralCategory::NonspacingMark),
+            );
+        }
         // A word made only of marks vanishes, as the tokenizer would drop it.
         if out.len() == start + usize::from(start > 0) {
             out.truncate(start);
@@ -222,7 +255,7 @@ fn splitmix64(state: &mut u64) -> u64 {
 /// ```
 /// assert_eq!(galactus_kernels::jaccard(&[1, 2, 3], &[2, 3, 4]), 0.5);
 /// ```
-pub fn jaccard(a: &[u64], b: &[u64]) -> f64 {
+pub fn jaccard<T: Ord>(a: &[T], b: &[T]) -> f64 {
     let (mut i, mut j, mut shared) = (0, 0, 0_usize);
     while i < a.len() && j < b.len() {
         match a[i].cmp(&b[j]) {

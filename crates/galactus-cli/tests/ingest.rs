@@ -290,3 +290,52 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
     assert!(!temp.path().join("never").exists());
     Ok(())
 }
+
+#[test]
+fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let ingested = temp.path().join("ingested");
+    let completed = temp.path().join("minhash");
+    write_shard(&input, ["intro\nfooter", "body\nfooter", "Intro, footer!"])?;
+    ingest(&input, &ingested).assert().success();
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "minhash"])
+        .arg(&ingested)
+        .arg(&completed)
+        .args([
+            "--shingle-words",
+            "2",
+            "--threads",
+            "2",
+            "--sample-pairs",
+            "5",
+        ])
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(
+        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nClusters: 1"),
+        "{stdout}"
+    );
+    let run = fs::read_dir(&completed)?.next().expect("one run")?.path();
+    let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
+    assert_eq!(manifest["pairs"], json!("pairs.parquet"));
+    assert!(run.join("pairs.parquet").exists());
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "minhash"])
+        .arg(&ingested)
+        .arg(temp.path().join("never"))
+        .args(["--threshold", "1.5"])
+        .assert()
+        .code(1);
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(
+        stderr.contains("--threshold must be between 0 and 1"),
+        "{stderr}"
+    );
+    assert!(!temp.path().join("never").exists());
+    Ok(())
+}
