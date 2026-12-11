@@ -17,6 +17,7 @@
     "check": "pnpm gen:schemas:check && pnpm skills:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm knip",
     "test:e2e": "playwright test",
     "budget:bundle": "node tools/check-bundle-size.ts",
+    "perf:measure": "node tools/measure-frames.ts",
     "knip": "knip",
     "skills:fetch": "node tools/skills.ts fetch",
     "skills:check": "node tools/skills.ts check"

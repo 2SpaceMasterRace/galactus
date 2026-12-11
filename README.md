@@ -342,7 +342,7 @@ Use the local development checks for [Python](docs/ci/python/python.md), [Rust](
 
 ## Documentation
 
-See [`docs/`](docs/).
+See [`docs/`](docs/). To reproduce the results reported for the project, follow [`docs/reproducing-results.md`](docs/reproducing-results.md).
 
 ## Tech Stack
 
