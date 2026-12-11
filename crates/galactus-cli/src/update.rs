@@ -39,6 +39,8 @@ pub(crate) struct UpdateInfo {
 pub(crate) enum Channel {
     Cargo,
     Nix,
+    Homebrew,
+    Scoop,
     Standalone,
 }
 
@@ -48,6 +50,10 @@ pub(crate) fn channel(exe: &Path) -> Channel {
         Channel::Nix
     } else if path.contains("/.cargo/bin/") {
         Channel::Cargo
+    } else if path.contains("/Cellar/") {
+        Channel::Homebrew
+    } else if path.contains("/scoop/apps/") {
+        Channel::Scoop
     } else {
         Channel::Standalone
     }
@@ -231,6 +237,16 @@ pub(crate) fn run(check_only: bool) -> Result<UpdateInfo> {
                     .to_owned(),
             ));
         }
+        Channel::Homebrew => {
+            return Ok(info(
+                "update available: run `brew upgrade galactus`".to_owned(),
+            ));
+        }
+        Channel::Scoop => {
+            return Ok(info(
+                "update available: run `scoop update galactus`".to_owned(),
+            ));
+        }
         Channel::Standalone => {}
     }
     if check_only {
@@ -295,6 +311,18 @@ mod tests {
         assert_eq!(
             channel(Path::new("/nix/store/abc-galactus-0.1.0/bin/galactus")),
             Channel::Nix
+        );
+        assert_eq!(
+            channel(Path::new(
+                "/opt/homebrew/Cellar/galactus/0.1.1/bin/galactus"
+            )),
+            Channel::Homebrew
+        );
+        assert_eq!(
+            channel(Path::new(
+                "/home/u/scoop/apps/galactus/current/galactus.exe"
+            )),
+            Channel::Scoop
         );
         assert_eq!(
             channel(Path::new("/home/u/.local/bin/galactus")),
