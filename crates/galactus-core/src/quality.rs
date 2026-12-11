@@ -14,7 +14,7 @@ use arrow_schema::{DataType, Field, Fields, Schema, SchemaRef};
 use galactus_kernels::quality::{
     Document, FINEWEB_QUALITY, GOPHER_QUALITY, GOPHER_REPETITION, Measure, Rule,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::document_run::{DocumentRun, decision_fields, strings};
 use crate::filter_stage::{Classified, FilterStage, Rows, document_text};
@@ -103,7 +103,7 @@ impl QualityOptions {
 }
 
 /// Progress through the input document run.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 pub struct QualityProgress {
     /// Total documents in the source run.
     pub rows_total: u64,
@@ -126,10 +126,10 @@ impl Rows for QualityProgress {
 }
 
 /// One step in the first-rejection funnel.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct RuleCounts {
     /// Stable versioned rule ID.
-    pub rule_id: &'static str,
+    pub rule_id: std::borrow::Cow<'static, str>,
     /// Documents reaching the rule.
     pub input: u64,
     /// Documents whose first rejection was this rule.
@@ -139,7 +139,7 @@ pub struct RuleCounts {
 }
 
 /// Outcome of a completed quality run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct QualityStats {
     /// Final document counts.
     #[serde(flatten)]
@@ -152,6 +152,9 @@ pub struct QualityStats {
     pub decisions_bytes: u64,
     /// Wall seconds through syncing both Parquet files.
     pub elapsed_seconds: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 /// Why a quality filter run could not complete.
@@ -226,10 +229,56 @@ pub fn quality_filter(
     input: &Path,
     destination: &Path,
     options: QualityOptions,
-    on_progress: impl FnMut(QualityProgress),
+    mut on_progress: impl FnMut(QualityProgress),
 ) -> Result<(PathBuf, QualityStats), QualityError> {
     let start = Instant::now();
     let input = DocumentRun::open(input).map_err(QualityError::Input)?;
+    // Served from the result cache when this input and rule selection ran before.
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| -> Result<String, QualityError> {
+            let rules = options
+                .selection
+                .recipe
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    options
+                        .selection
+                        .rules
+                        .iter()
+                        .map(|rule| rule.id())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                });
+            let documents =
+                crate::cache::documents_fingerprint(&input.path).map_err(QualityError::Input)?;
+            Ok(crate::cache::fingerprint(&[
+                "quality-filter",
+                "1",
+                &documents,
+                &rules,
+                &options.audit.to_string(),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<QualityStats>(root, key)
+    {
+        stats.cached = true;
+        stats.elapsed_seconds = start.elapsed().as_secs_f64();
+        crate::cache::record(
+            root,
+            "filter",
+            key,
+            true,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+        on_progress(stats.rows);
+        return Ok((path, stats));
+    }
     let (reader, documents) = input
         .reader(options.batch_rows, &["text", "doc_id"])
         .map_err(QualityError::Input)?;
@@ -289,7 +338,7 @@ pub fn quality_filter(
             .zip(dropped)
             .scan(rows.rows_read, |input, (rule, dropped)| {
                 let counts = RuleCounts {
-                    rule_id: rule.id(),
+                    rule_id: rule.id().into(),
                     input: *input,
                     dropped,
                     remaining: *input - dropped,
@@ -302,6 +351,7 @@ pub fn quality_filter(
         documents_bytes: written.documents_bytes,
         decisions_bytes: written.decisions_bytes,
         elapsed_seconds: start.elapsed().as_secs_f64(),
+        cached: false,
     };
     let output = written.output.path().to_owned();
     written
@@ -322,6 +372,18 @@ pub fn quality_filter(
             },
         )
         .map_err(QualityError::Run)?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key) {
+        let _ = crate::cache::store(root, key, "filter", &output);
+        crate::cache::record(
+            root,
+            "filter",
+            key,
+            false,
+            &input.path.display().to_string(),
+            &output,
+            stats.elapsed_seconds,
+        );
+    }
     Ok((output, stats))
 }
 

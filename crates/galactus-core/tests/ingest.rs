@@ -1,4 +1,5 @@
 //! Exercise local ingest through its public entry point with real Parquet.
+mod common;
 
 use std::fs::{self, File};
 use std::num::NonZeroUsize;
@@ -48,6 +49,7 @@ fn fineweb(text: Vec<Option<&str>>) -> Result<RecordBatch> {
 }
 
 fn write_source(path: &Path, batch: &RecordBatch) -> Result<()> {
+    common::disable_cache();
     let mut writer = ArrowWriter::try_new(File::create(path)?, batch.schema(), None)?;
     writer.write(batch)?;
     writer.close()?;

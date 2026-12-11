@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod bloom;
+pub mod cache;
 mod document_run;
 mod exact;
 mod filter_stage;
@@ -15,6 +16,7 @@ mod url_dedup;
 mod warc;
 
 pub use bloom::{BloomAudit, BloomOptions, BloomProgress, BloomStats, bloom_dedup};
+pub use cache::{CacheInfo, cache_list, cache_prune};
 pub use exact::{ExactOptions, ExactProgress, ExactStats, exact_dedup};
 pub use galactus_kernels::quality::Rule;
 pub use ingest::{IngestOptions, IngestProgress, IngestStats, ingest, ingest_shards};

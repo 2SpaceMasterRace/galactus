@@ -56,6 +56,10 @@ pub(crate) fn ingest(path: &Path, stats: &IngestStats) -> io::Result<()> {
             Metric::new("Content", size(stats.text_bytes)),
             Metric::new("Parquet", size(stats.output_bytes)),
             Metric::new("Setup", format!("{:.2} s", stats.checksum_seconds)),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.ingest_seconds)),
             Metric::new("Throughput", rate(stats.rows_written, stats.ingest_seconds)),
         ],
@@ -77,6 +81,10 @@ pub(crate) fn exact(path: &Path, stats: &ExactStats) -> io::Result<()> {
                 format!("{} ({drop_rate:.4}%)", count(rows.rows_dropped)),
             )
             .color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
@@ -96,6 +104,10 @@ pub(crate) fn quality(path: &Path, stats: &QualityStats) -> io::Result<()> {
             Metric::new("Read", count(rows.rows_read)),
             Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
             Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
@@ -118,7 +130,7 @@ fn render_funnel(
         .map(|(index, rule)| {
             [
                 Cell::label(count(index as u64)),
-                Cell::plain(rule.rule_id),
+                Cell::plain(rule.rule_id.as_ref()),
                 Cell::number(count(rule.input), Color::Cyan),
                 Cell::number(count(rule.dropped), Color::Yellow),
                 Cell::number(count(rule.remaining), ACCENT),
@@ -126,6 +138,51 @@ fn render_funnel(
         })
         .collect();
     layout.headed_table(out, ["#", "Rule", "Input", "Dropped", "Remaining"], &rows)
+}
+
+pub(crate) fn cache_list(entries: &[galactus_core::CacheInfo]) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", layout.label("Result cache"))?;
+    if entries.is_empty() {
+        return writeln!(out, "No cached runs.");
+    }
+    let rows: Vec<_> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            [
+                Cell::label(count(index as u64)),
+                Cell::plain(&entry.key[..12]),
+                Cell::plain(entry.stage.as_str()),
+                Cell::number(count(entry.hits), Color::Cyan),
+                Cell::plain(entry.last_used_unix.to_string()),
+                Cell::number(size(entry.size_bytes), ACCENT),
+            ]
+        })
+        .collect();
+    layout.headed_table(
+        &mut out,
+        ["#", "Key", "Stage", "Hits", "Last used (unix)", "Size"],
+        &rows,
+    )
+}
+
+pub(crate) fn cache_pruned(removed: usize, max_mib: usize) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", layout.label("Cache prune"))?;
+    let rows = [
+        [
+            Cell::label("Removed"),
+            Cell::number(count(removed as u64), Color::Yellow),
+        ],
+        [
+            Cell::label("Budget"),
+            Cell::number(format!("{max_mib} MiB"), ACCENT),
+        ],
+    ];
+    layout.record(&mut out, &rows)
 }
 
 pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
@@ -151,6 +208,10 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         ));
     }
     metrics.extend([
+        Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
         Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
         Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
     ]);
@@ -172,6 +233,10 @@ pub(crate) fn url(path: &Path, stats: &UrlStats) -> io::Result<()> {
             Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
             Metric::new("URLs", count(stats.distinct_urls)),
             Metric::new("No URL", count(stats.rows_without_url)),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
@@ -191,6 +256,10 @@ pub(crate) fn lines(path: &Path, stats: &LinesStats) -> io::Result<()> {
             Metric::new("Edited", count(rows.rows_edited)).color(Color::Yellow),
             Metric::new("Lines", count(rows.lines_read)),
             Metric::new("Lines removed", count(rows.lines_removed)).color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
@@ -223,6 +292,10 @@ pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
     }
     metrics.extend([
         Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
+        Metric::new(
             "Elapsed",
             format!(
                 "{:.2} s (signatures {:.2}, verify {:.2})",
@@ -245,6 +318,13 @@ pub(crate) fn advance(bar: &ProgressBar, total: u64, done: u64) {
         bar.set_length(total);
     }
     bar.set_position(done);
+}
+
+/// Disable the result cache for this process (see `--no-cache` flags).
+pub(crate) fn apply_no_cache(no_cache: bool) {
+    if no_cache {
+        galactus_core::cache::disable();
+    }
 }
 
 pub(crate) fn error(error: &anyhow::Error) {
@@ -570,7 +650,7 @@ mod tests {
         use galactus_core::RuleCounts;
 
         let funnel = [RuleCounts {
-            rule_id: "dup-line-frac-v1",
+            rule_id: std::borrow::Cow::Borrowed("dup-line-frac-v1"),
             input: 3,
             dropped: 1,
             remaining: 2,

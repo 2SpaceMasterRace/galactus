@@ -9,7 +9,7 @@ use arrow_array::builder::{BooleanBuilder, StringBuilder};
 use arrow_array::{RecordBatch, StringArray};
 use arrow_schema::Schema;
 use galactus_kernels::BloomFilter;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use xxhash_rust::xxh3::xxh3_128;
 
 use crate::document_run::{DocumentRun, decision_fields, strings};
@@ -43,7 +43,7 @@ impl Default for BloomOptions {
 }
 
 /// Document counts after each processed batch.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 pub struct BloomProgress {
     /// Rows in the input artifact.
     pub rows_total: u64,
@@ -66,7 +66,7 @@ impl Rows for BloomProgress {
 }
 
 /// What the exact audit set found.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct BloomAudit {
     /// Distinct texts, by 128-bit hash.
     pub distinct_keys: u64,
@@ -77,7 +77,7 @@ pub struct BloomAudit {
 }
 
 /// Result and filter state for a completed Bloom dedup run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct BloomStats {
     /// Final counts.
     #[serde(flatten)]
@@ -98,6 +98,9 @@ pub struct BloomStats {
     pub decisions_bytes: u64,
     /// Time through syncing both Parquet files.
     pub elapsed_seconds: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 #[derive(Serialize)]
@@ -133,6 +136,36 @@ pub fn bloom_dedup(
         audit: options.audit.then(Audit::default),
     };
     let input = DocumentRun::open(input)?;
+    // Served from the result cache when this input and options ran before.
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "bloom",
+                "1",
+                &crate::cache::documents_fingerprint(&input.path)?,
+                &crate::cache::canonical_options(&options, &["batch_rows"]),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<BloomStats>(root, key)
+    {
+        stats.cached = true;
+        stats.elapsed_seconds = start.elapsed().as_secs_f64();
+        crate::cache::record(
+            root,
+            "bloom",
+            key,
+            true,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+        on_progress(stats.rows);
+        return Ok((path, stats));
+    }
     let (reader, schema) = input.reader(options.batch_rows, &["text", "doc_id"])?;
     let decision_schema = Arc::new(Schema::new(decision_fields([])));
     let mut rows = BloomProgress {
@@ -170,6 +203,7 @@ pub fn bloom_dedup(
         documents_bytes: written.documents_bytes,
         decisions_bytes: written.decisions_bytes,
         elapsed_seconds: start.elapsed().as_secs_f64(),
+        cached: false,
     };
     let path = written.output.path().to_owned();
     written.output.publish(
@@ -184,6 +218,18 @@ pub fn bloom_dedup(
             options,
         },
     )?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key) {
+        let _ = crate::cache::store(root, key, "bloom", &path);
+        crate::cache::record(
+            root,
+            "bloom",
+            key,
+            false,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+    }
     Ok((path, stats))
 }
 

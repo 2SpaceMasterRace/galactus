@@ -16,7 +16,7 @@ use arrow_array::{Array, Float64Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema};
 use galactus_kernels::{MinHash, UnionFind, jaccard};
 use rayon::prelude::*;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use xxhash_rust::xxh3::xxh3_64;
 
 use crate::document_run::{DocumentRun, decision_fields, strings};
@@ -73,7 +73,7 @@ impl Default for MinhashOptions {
 }
 
 /// The pass a run is in.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MinhashPhase {
     /// Reading text and computing band keys.
@@ -86,7 +86,7 @@ pub enum MinhashPhase {
 }
 
 /// Counts after each processed batch.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 pub struct MinhashProgress {
     /// Current pass.
     pub phase: MinhashPhase,
@@ -111,7 +111,7 @@ impl Rows for MinhashProgress {
 }
 
 /// Two documents and their exact similarity.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct MinhashPair {
     /// One document.
     pub doc_id_a: String,
@@ -122,7 +122,7 @@ pub struct MinhashPair {
 }
 
 /// One of the largest clusters.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct MinhashCluster {
     /// The `cluster_id` in `decisions.parquet`.
     pub cluster_id: u64,
@@ -135,7 +135,7 @@ pub struct MinhashCluster {
 }
 
 /// Result, work counts and time for a completed MinHash dedup run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct MinhashStats {
     /// Final counts.
     #[serde(flatten)]
@@ -176,6 +176,9 @@ pub struct MinhashStats {
     pub decisions_bytes: u64,
     /// Time through syncing every output file.
     pub elapsed_seconds: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 #[derive(Serialize)]
@@ -223,6 +226,39 @@ pub fn minhash_dedup(
         "threshold must be between 0 and 1"
     );
     let input = DocumentRun::open(input)?;
+    // Served from the result cache when this input and options ran before.
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "minhash",
+                "1",
+                &crate::cache::documents_fingerprint(&input.path)?,
+                &crate::cache::canonical_options(
+                    &options,
+                    &["batch_rows", "threads", "memory_bytes"],
+                ),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<MinhashStats>(root, key)
+    {
+        stats.cached = true;
+        stats.elapsed_seconds = start.elapsed().as_secs_f64();
+        crate::cache::record(
+            root,
+            "minhash",
+            key,
+            true,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+        on_progress(stats.rows);
+        return Ok((path, stats));
+    }
     let (reader, schema) = input.reader(options.batch_rows, &["text", "doc_id"])?;
     let documents = u32::try_from(input.rows)
         .with_context(|| format!("{} rows exceed the limit of {}", input.rows, u32::MAX))?;
@@ -528,6 +564,7 @@ pub fn minhash_dedup(
         documents_bytes: written.documents_bytes,
         decisions_bytes: written.decisions_bytes,
         elapsed_seconds: start.elapsed().as_secs_f64(),
+        cached: false,
     };
     let path = written.output.path().to_owned();
     written.output.publish(
@@ -543,6 +580,18 @@ pub fn minhash_dedup(
             options,
         },
     )?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key) {
+        let _ = crate::cache::store(root, key, "minhash", &path);
+        crate::cache::record(
+            root,
+            "minhash",
+            key,
+            false,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+    }
     Ok((path, stats))
 }
 

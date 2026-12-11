@@ -57,6 +57,9 @@ enum Command {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = IngestOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
         /// Process at most this many rows across the inputs in order.
         #[arg(long)]
         limit: Option<usize>,
@@ -65,6 +68,11 @@ enum Command {
     Dedup {
         #[command(subcommand)]
         method: Dedup,
+    },
+    /// Inspect the local result cache.
+    Cache {
+        #[command(subcommand)]
+        command: CacheCommand,
     },
     /// Keep documents that pass an explicitly selected set of quality rules.
     #[command(
@@ -85,9 +93,24 @@ enum Command {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = QualityOptions::DEFAULT_BATCH_ROWS)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
         /// Write all rule scores, including after the first rejection.
         #[arg(long)]
         audit: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum CacheCommand {
+    /// List cached runs, oldest used first.
+    List,
+    /// Evict least-used entries until the cache fits in the size budget.
+    Prune {
+        /// Evict until at most this many MiB remain.
+        #[arg(long)]
+        max_mib: usize,
     },
 }
 
@@ -110,6 +133,9 @@ enum Dedup {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = ExactOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
         /// Maximum number of distinct texts held in the index.
         #[arg(long, default_value_t = ExactOptions::default().max_entries)]
         max_entries: NonZeroUsize,
@@ -132,6 +158,9 @@ enum Dedup {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = BloomOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Drop near-duplicate documents: MinHash LSH, then exact Jaccard inside each cluster.
     #[command(
@@ -169,6 +198,9 @@ enum Dedup {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = MinhashOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Keep the newest copy of each URL, by date.
     #[command(
@@ -182,6 +214,9 @@ enum Dedup {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = UrlOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Remove lines repeated across many documents (Llama 3).
     #[command(
@@ -201,11 +236,28 @@ enum Dedup {
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = LinesOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
     },
 }
 
 fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
+        Command::Cache { command } => match command {
+            CacheCommand::List => {
+                let entries = galactus_core::cache_list()?;
+                terminal::cache_list(&entries).context("write cache list")
+            }
+            CacheCommand::Prune { max_mib } => {
+                let max_bytes = u64::try_from(max_mib)
+                    .ok()
+                    .and_then(|mib| mib.checked_mul(1 << 20))
+                    .context("--max-mib must fit in memory addresses")?;
+                let removed = galactus_core::cache_prune(max_bytes)?;
+                terminal::cache_pruned(removed, max_mib).context("write cache prune summary")
+            }
+        },
         Command::Filter {
             input,
             destination,
@@ -213,7 +265,9 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             rules,
             batch_rows,
             audit,
+            no_cache,
         } => {
+            terminal::apply_no_cache(no_cache);
             let selection = match recipe {
                 Some(QualityRecipe::GopherV1) => QualitySelection::gopher(),
                 Some(QualityRecipe::FinewebQualityV1) => QualitySelection::fineweb(),
@@ -242,7 +296,9 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             output,
             batch_rows,
             limit,
+            no_cache,
         } => {
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("Ingest");
             let options = IngestOptions { batch_rows, limit };
             let on_progress = |progress: galactus_core::IngestProgress| {
@@ -281,8 +337,10 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     destination,
                     batch_rows,
                     max_entries,
+                    no_cache,
                 },
         } => {
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("Exact dedup");
             let result = exact_dedup(
                 &input,
@@ -311,12 +369,14 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     filter_mib,
                     count_false_positives,
                     batch_rows,
+                    no_cache,
                 },
         } => {
             let filter_bytes = filter_mib
                 .checked_mul(1 << 20)
                 .and_then(NonZeroUsize::new)
                 .context("--filter-mib must be at least 1 and fit in memory addresses")?;
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("Bloom dedup");
             let result = bloom_dedup(
                 &input,
@@ -352,6 +412,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     threads,
                     sample_pairs,
                     batch_rows,
+                    no_cache,
                 },
         } => {
             ensure!(
@@ -362,6 +423,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 .checked_mul(1 << 20)
                 .and_then(NonZeroUsize::new)
                 .context("--memory-mib must be at least 1 and fit in memory addresses")?;
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("Signatures");
             let result = minhash_dedup(
                 &input,
@@ -397,8 +459,10 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     input,
                     destination,
                     batch_rows,
+                    no_cache,
                 },
         } => {
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("URL dedup");
             let result = url_dedup(
                 &input,
@@ -421,8 +485,10 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                     max_repeats,
                     bucket_docs,
                     batch_rows,
+                    no_cache,
                 },
         } => {
+            terminal::apply_no_cache(no_cache);
             let bar = terminal::progress("Line dedup");
             let result = line_dedup(
                 &input,

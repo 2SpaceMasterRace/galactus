@@ -43,8 +43,16 @@ fn write_shard(path: &Path, text: [&str; 3]) -> Result<()> {
     Ok(())
 }
 
-fn ingest(input: &Path, output: &Path) -> Command {
+/// Default test command: isolated from any developer result cache.
+fn galactus_cmd() -> Command {
     let mut command = cargo_bin_cmd!("galactus");
+    command.env("GALACTUS_NO_CACHE", "1");
+    command.env_remove("GALACTUS_CACHE_DIR");
+    command
+}
+
+fn ingest(input: &Path, output: &Path) -> Command {
+    let mut command = galactus_cmd();
     command.arg("ingest").arg(input).arg("--output").arg(output);
     command
 }
@@ -105,7 +113,7 @@ fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
         &[Some(retained), Some("# export\n# export"), Some("x = 1")],
     )?;
 
-    let assertion = cargo_bin_cmd!("galactus")
+    let assertion = galactus_cmd()
         .arg("filter")
         .arg(&input)
         .arg(&destination)
@@ -171,7 +179,7 @@ fn quality_filter_does_not_publish_after_a_later_batch_fails() -> Result<()> {
     let input = temp.path().join("input");
     let destination = temp.path().join("filtered");
     write_text_run(&input, &[Some("x = 1"), None])?;
-    let assertion = cargo_bin_cmd!("galactus")
+    let assertion = galactus_cmd()
         .arg("filter")
         .arg(&input)
         .arg(&destination)
@@ -192,6 +200,64 @@ fn quality_filter_does_not_publish_after_a_later_batch_fails() -> Result<()> {
     let events = fs::read_to_string(output.join("events.jsonl"))?;
     assert!(events.contains("stage_failed"), "{events}");
     assert!(!events.contains("stage_finished"), "{events}");
+    Ok(())
+}
+
+#[test]
+fn filter_reuses_cached_result_across_destinations() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let cache = temp.path().join("cache");
+    write_text_run(&input, &[Some("x = 1"), Some("# export\n# export")])?;
+    let run_filter = |destination: &Path, extra: &[&str]| -> Result<String> {
+        let assert = cargo_bin_cmd!("galactus")
+            .arg("filter")
+            .arg(&input)
+            .arg(destination)
+            .args(["--rules", "dup-line-frac-v1"])
+            .args(extra)
+            .env("GALACTUS_CACHE_DIR", &cache)
+            .env_remove("GALACTUS_NO_CACHE")
+            .assert()
+            .success();
+        Ok(String::from_utf8(assert.get_output().stdout.clone())?)
+    };
+
+    let first = temp.path().join("first");
+    let stdout = run_filter(&first, &[])?;
+    check_table_row(&stdout, &["Cache", "miss"]);
+    assert_eq!(fs::read_dir(&first)?.count(), 1);
+
+    let second = temp.path().join("second");
+    let stdout = run_filter(&second, &[])?;
+    check_table_row(&stdout, &["Cache", "hit"]);
+    assert!(!second.exists(), "a hit creates nothing at the destination");
+
+    let third = temp.path().join("third");
+    let stdout = run_filter(&third, &["--no-cache"])?;
+    check_table_row(&stdout, &["Cache", "miss"]);
+    assert_eq!(fs::read_dir(&third)?.count(), 1);
+
+    let assert = cargo_bin_cmd!("galactus")
+        .arg("cache")
+        .arg("list")
+        .env("GALACTUS_CACHE_DIR", &cache)
+        .env_remove("GALACTUS_NO_CACHE")
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(stdout.contains("Result cache"), "{stdout}");
+    assert!(stdout.contains("filter"), "{stdout}");
+    assert!(cache.join("history.jsonl").is_file());
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["cache", "prune", "--max-mib", "0"])
+        .env("GALACTUS_CACHE_DIR", &cache)
+        .env_remove("GALACTUS_NO_CACHE")
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    check_table_row(stdout, &["Removed", "1"]);
     Ok(())
 }
 
@@ -284,7 +350,7 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
     fs::create_dir(&parent)?;
 
     for _ in 0..2 {
-        let assert = cargo_bin_cmd!("galactus")
+        let assert = galactus_cmd()
             .arg("ingest")
             .arg(&first)
             .arg(&second)
@@ -340,7 +406,7 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
     write_shard(&input, ["repeat", "Repeat", "repeat"])?;
     ingest(&input, &ingested).assert().success();
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "exact"])
         .arg(&ingested)
         .arg(&completed)
@@ -359,7 +425,7 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
     assert_eq!(manifest["rows"], json!(2));
     assert_eq!(manifest["decisions"], json!("decisions.parquet"));
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "exact"])
         .arg(&ingested)
         .arg(&failed)
@@ -387,7 +453,7 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
 
     let dedup = |method: &str, out: &str, flags: &[&str]| -> Result<(String, Value)> {
         let completed = temp.path().join(out);
-        let assert = cargo_bin_cmd!("galactus")
+        let assert = galactus_cmd()
             .args(["dedup", method])
             .arg(&ingested)
             .arg(&completed)
@@ -446,7 +512,7 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
     );
     assert_eq!(manifest["operation"], json!("url"));
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "bloom"])
         .arg(&ingested)
         .arg(temp.path().join("never"))
@@ -471,7 +537,7 @@ fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<(
     write_shard(&input, ["intro\nfooter", "body\nfooter", "Intro, footer!"])?;
     ingest(&input, &ingested).assert().success();
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "minhash"])
         .arg(&ingested)
         .arg(&completed)
@@ -500,7 +566,7 @@ fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<(
     assert_eq!(manifest["pairs"], json!("pairs.parquet"));
     assert!(run.join("pairs.parquet").exists());
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "minhash"])
         .arg(&ingested)
         .arg(temp.path().join("never"))
