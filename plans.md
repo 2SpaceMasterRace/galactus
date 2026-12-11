@@ -97,3 +97,15 @@ Implementation order:
 2. Self-contained HTML report with ordinary interactive plots.
 3. WebGL for genuinely large embedding or graph views.
 4. WASM for local, browser-side artifact analysis.
+
+# Coming soon
+
+### CJK word splitting
+
+Shingling (R3) and word-based filters (R4's Gopher rules) split words on
+spaces. Chinese and Japanese have none: after normalization each clause is
+one "word", so a shingle is five clauses, near-copies share too few shingles,
+and short pages get none and are never deduplicated. In the 20-file Common
+Crawl demo that is 10.8% of documents (5.4% Chinese, 5.4% Japanese; Korean
+uses spaces). Fix: treat each Han, Hiragana and Katakana character as its own
+token, once, in the kernels.

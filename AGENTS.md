@@ -85,6 +85,28 @@ merging it with a merge commit once those checks pass, and deleting the branch.
    Turn recurring manual checks and lessons into a test, lint, type, or existing
    CI check rather than adding another checklist.
 
+## Error contracts
+
+When adding, changing, or reviewing a fallible interface:
+
+1. **Trace failures from the leaves to the boundary.** For each reachable
+   failure, including those propagated by `?`, decide whether to recover
+   locally or return it. Keep impossible cases out of the contract. For
+   example, treat an absent file as success when removal is idempotent.
+2. **Classify by caller action.** Expose distinctions that affect whether
+   callers fix input, retry, stop, or escalate. Use typed errors in Rust APIs
+   and stable codes in machine-readable output so callers can decide without
+   parsing messages. Document when retries are safe. Group failures callers
+   can handle identically, and preserve the underlying cause and operation
+   context for human diagnosis. If an upstream cause is unknown, keep it
+   unknown rather than guessing.
+3. **Review compatibility and verify behavior.** Treat changes to documented
+   error meanings or codes, and new variants of exhaustive public error enums,
+   as breaking changes. Test each added or changed outcome at the boundary
+   that owns the contract, including failures handled as success.
+
+Source: Amit Prasad, [Ambiguous Errors Are the Mind Killer](https://amit.prasad.me/blog/ambiguous-errors).
+
 ## Testing
 
 - **Test features, not code.** Ask of each test: would it still pass if the
