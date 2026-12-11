@@ -109,3 +109,17 @@ and short pages get none and are never deduplicated. In the 20-file Common
 Crawl demo that is 10.8% of documents (5.4% Chinese, 5.4% Japanese; Korean
 uses spaces). Fix: treat each Han, Hiragana and Katakana character as its own
 token, once, in the kernels.
+
+# Release automation: optional secrets
+
+- Optional TAP_TOKEN: fine-grained PAT with Contents read/write on
+  homebrew-galactus + scoop-bucket only → `gh secret set TAP_TOKEN`. Enables
+  automatic tap/bucket bumps per release; without it, updates are manual.
+- Optional Snap Store: reserve the galactus name at snapcraft.io, run
+  `snapcraft login` locally, export credentials →
+  `gh secret set SNAPCRAFT_STORE_CREDENTIALS`. The workflow publishes
+  automatically once set; until then users side-load the .snap asset.
+- Optional RELEASE_PLEASE_TOKEN: a PAT with Contents + Pull requests write.
+  This fixes the GitHub limitation we hit twice today (token-created
+  releases/PRs don't trigger workflows) — with it, releases publish fully
+  hands-free.
