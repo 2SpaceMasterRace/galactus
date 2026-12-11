@@ -49,6 +49,23 @@ fn ingest(input: &Path, output: &Path) -> Command {
     command
 }
 
+fn check_table_row(stdout: &str, expected: &[&str]) {
+    assert!(
+        stdout.lines().any(|line| {
+            line.strip_prefix('│')
+                .and_then(|row| row.strip_suffix('│'))
+                .is_some_and(|row| row.split('│').map(str::trim).eq(expected.iter().copied()))
+        }),
+        "expected the table row {expected:?} in:\n{stdout}"
+    );
+}
+
+fn check_metrics(stdout: &str, expected: &[(&str, &str)]) {
+    for &(label, value) in expected {
+        check_table_row(stdout, &[label, value]);
+    }
+}
+
 fn write_text_run(input: &Path, texts: &[Option<&str>]) -> Result<()> {
     fs::create_dir(input)?;
     let columns: [(&str, ArrayRef); 2] = [
@@ -88,13 +105,19 @@ fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
         &[Some(retained), Some("# export\n# export"), Some("x = 1")],
     )?;
 
-    cargo_bin_cmd!("galactus")
+    let assertion = cargo_bin_cmd!("galactus")
         .arg("filter")
         .arg(&input)
         .arg(&destination)
         .args(["--rules", "dup-line-frac-v1", "--audit"])
         .assert()
         .success();
+    let stdout = std::str::from_utf8(&assertion.get_output().stdout)?;
+    check_metrics(stdout, &[("Read", "3"), ("Kept", "2"), ("Dropped", "1")]);
+    check_table_row(stdout, &["#", "Rule", "Input", "Dropped", "Remaining"]);
+    check_table_row(stdout, &["0", "dup-line-frac-v1", "3", "1", "2"]);
+    assert!(stdout.contains("├───┼"), "{stdout}");
+    assert!(!stdout.contains('\u{1b}'), "{stdout}");
     let output = fs::read_dir(destination)?.next().unwrap()?.path();
     let read = |name: &str| -> Result<RecordBatch> {
         let file = File::open(output.join(name))?;
@@ -185,7 +208,7 @@ fn ingests_the_requested_prefix() -> Result<()> {
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(stdout.contains("Read: 2"), "{stdout}");
+    check_metrics(stdout, &[("Read", "2")]);
     assert!(!stdout.contains('\u{1b}'), "{stdout}");
 
     let manifest: Value = serde_json::from_slice(&fs::read(output.join("manifest.json"))?)?;
@@ -270,7 +293,7 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
             .assert()
             .success();
         let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-        assert!(stdout.contains("Read: 4"), "{stdout}");
+        check_metrics(stdout, &[("Read", "4")]);
     }
 
     let runs = fs::read_dir(&parent)?.collect::<std::io::Result<Vec<_>>>()?;
@@ -324,7 +347,10 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
+    check_metrics(
+        stdout,
+        &[("Read", "3"), ("Kept", "2"), ("Dropped", "1 (33.3333%)")],
+    );
     let run = fs::read_dir(&completed)?
         .next()
         .expect("one dedup run")?
@@ -379,25 +405,44 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
         "bloom",
         &["--filter-mib", "1", "--count-false-positives"],
     )?;
-    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
-    assert!(stdout.contains("Measured FP: 0.0000% (0)"), "{stdout}");
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "2"),
+            ("Dropped", "1"),
+            ("Measured FP", "0.0000% (0)"),
+        ],
+    );
     assert_eq!(
         (&manifest["operation"], &manifest["rows"]),
         (&json!("bloom"), &json!(2))
     );
 
     let (stdout, manifest) = dedup("lines", "lines", &["--max-repeats", "2"])?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 3\nDropped: 0\nEdited: 3\nLines: 6\nLines removed: 3"),
-        "{stdout}"
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "3"),
+            ("Dropped", "0"),
+            ("Edited", "3"),
+            ("Lines", "6"),
+            ("Lines removed", "3"),
+        ],
     );
     assert_eq!(manifest["options"]["max_repeats"], json!(2));
 
     // Every fixture row shares one URL and date: the first copy stays.
     let (stdout, manifest) = dedup("url", "url", &[])?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 1\nDropped: 2\nURLs: 1"),
-        "{stdout}"
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "1"),
+            ("Dropped", "2"),
+            ("URLs", "1"),
+        ],
     );
     assert_eq!(manifest["operation"], json!("url"));
 
@@ -441,9 +486,14 @@ fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<(
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nClusters: 1"),
-        "{stdout}"
+    check_metrics(
+        stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "2"),
+            ("Dropped", "1"),
+            ("Clusters", "1"),
+        ],
     );
     let run = fs::read_dir(&completed)?.next().expect("one run")?.path();
     let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;

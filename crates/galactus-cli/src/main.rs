@@ -11,6 +11,8 @@ use clap::builder::Styles;
 use clap::builder::styling::AnsiColor;
 use clap::{ArgGroup, Parser, Subcommand, ValueEnum};
 
+use terminal::ACCENT_ANSI;
+
 use galactus_core::{
     BloomOptions, BloomProgress, ExactOptions, ExactProgress, IngestOptions, LinesOptions,
     LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, QualityOptions, QualityProgress,
@@ -26,7 +28,7 @@ mod terminal;
     version,
     about = "Prepare reproducible training data.",
     styles = Styles::styled()
-        .header(AnsiColor::Cyan.on_default().bold())
+        .header(ACCENT_ANSI.on_default().bold())
         .usage(AnsiColor::Cyan.on_default().bold())
         .literal(AnsiColor::Green.on_default().bold())
         .placeholder(AnsiColor::Cyan.on_default())
