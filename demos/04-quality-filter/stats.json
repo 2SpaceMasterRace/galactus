@@ -1,0 +1,756 @@
+{
+  "datatrove": "9c0691e8a4f7f394046075fcb287875725cd6580",
+  "gpt2_tokenizer_sha256": "8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6",
+  "crawls": {
+    "2024-51": {
+      "wet": "data/demo/common-crawl/CC-MAIN-2024-51/CC-MAIN-20241201162023-20241201192023-00000.warc.wet.gz",
+      "sha256": "6930d4f4ca0eca04194134f7402d4cc7e1bcc11c588cb6eb33c94e2be4c71cfc",
+      "totals": {
+        "fineweb-quality-v1": {
+          "rows_read": 29385,
+          "rows_kept": 1247,
+          "rows_dropped": 28138,
+          "funnel": [
+            {
+              "rule_id": "empty-text-v1",
+              "input": 29385,
+              "dropped": 0,
+              "remaining": 29385
+            },
+            {
+              "rule_id": "dup-para-frac-v1",
+              "input": 29385,
+              "dropped": 2,
+              "remaining": 29383
+            },
+            {
+              "rule_id": "dup-para-char-frac-v1",
+              "input": 29383,
+              "dropped": 0,
+              "remaining": 29383
+            },
+            {
+              "rule_id": "dup-line-frac-v1",
+              "input": 29383,
+              "dropped": 7295,
+              "remaining": 22088
+            },
+            {
+              "rule_id": "dup-line-char-frac-v1",
+              "input": 22088,
+              "dropped": 814,
+              "remaining": 21274
+            },
+            {
+              "rule_id": "top-2-gram-v1",
+              "input": 21274,
+              "dropped": 413,
+              "remaining": 20861
+            },
+            {
+              "rule_id": "top-3-gram-v1",
+              "input": 20861,
+              "dropped": 339,
+              "remaining": 20522
+            },
+            {
+              "rule_id": "top-4-gram-v1",
+              "input": 20522,
+              "dropped": 403,
+              "remaining": 20119
+            },
+            {
+              "rule_id": "dup-5-gram-v1",
+              "input": 20119,
+              "dropped": 2434,
+              "remaining": 17685
+            },
+            {
+              "rule_id": "dup-6-gram-v1",
+              "input": 17685,
+              "dropped": 147,
+              "remaining": 17538
+            },
+            {
+              "rule_id": "dup-7-gram-v1",
+              "input": 17538,
+              "dropped": 129,
+              "remaining": 17409
+            },
+            {
+              "rule_id": "dup-8-gram-v1",
+              "input": 17409,
+              "dropped": 78,
+              "remaining": 17331
+            },
+            {
+              "rule_id": "dup-9-gram-v1",
+              "input": 17331,
+              "dropped": 141,
+              "remaining": 17190
+            },
+            {
+              "rule_id": "dup-10-gram-v1",
+              "input": 17190,
+              "dropped": 125,
+              "remaining": 17065
+            },
+            {
+              "rule_id": "min-words-v1",
+              "input": 17065,
+              "dropped": 407,
+              "remaining": 16658
+            },
+            {
+              "rule_id": "max-words-v1",
+              "input": 16658,
+              "dropped": 0,
+              "remaining": 16658
+            },
+            {
+              "rule_id": "min-word-length-v1",
+              "input": 16658,
+              "dropped": 61,
+              "remaining": 16597
+            },
+            {
+              "rule_id": "max-word-length-v1",
+              "input": 16597,
+              "dropped": 143,
+              "remaining": 16454
+            },
+            {
+              "rule_id": "hash-frac-v1",
+              "input": 16454,
+              "dropped": 11,
+              "remaining": 16443
+            },
+            {
+              "rule_id": "ellipsis-frac-v1",
+              "input": 16443,
+              "dropped": 1,
+              "remaining": 16442
+            },
+            {
+              "rule_id": "bullet-line-frac-v1",
+              "input": 16442,
+              "dropped": 0,
+              "remaining": 16442
+            },
+            {
+              "rule_id": "ellipsis-line-frac-v1",
+              "input": 16442,
+              "dropped": 12,
+              "remaining": 16430
+            },
+            {
+              "rule_id": "alpha-word-frac-v1",
+              "input": 16430,
+              "dropped": 9657,
+              "remaining": 6773
+            },
+            {
+              "rule_id": "min-stop-words-v1",
+              "input": 6773,
+              "dropped": 2581,
+              "remaining": 4192
+            },
+            {
+              "rule_id": "fineweb-nonblank-lines-v1",
+              "input": 4192,
+              "dropped": 0,
+              "remaining": 4192
+            },
+            {
+              "rule_id": "fineweb-line-punct-frac-v1",
+              "input": 4192,
+              "dropped": 2209,
+              "remaining": 1983
+            },
+            {
+              "rule_id": "fineweb-short-line-frac-v1",
+              "input": 1983,
+              "dropped": 699,
+              "remaining": 1284
+            },
+            {
+              "rule_id": "fineweb-dup-line-char-frac-v1",
+              "input": 1284,
+              "dropped": 37,
+              "remaining": 1247
+            }
+          ]
+        },
+        "gopher-v1": {
+          "rows_read": 29385,
+          "rows_kept": 4192,
+          "rows_dropped": 25193,
+          "funnel": [
+            {
+              "rule_id": "min-words-v1",
+              "input": 29385,
+              "dropped": 1267,
+              "remaining": 28118
+            },
+            {
+              "rule_id": "max-words-v1",
+              "input": 28118,
+              "dropped": 5,
+              "remaining": 28113
+            },
+            {
+              "rule_id": "min-word-length-v1",
+              "input": 28113,
+              "dropped": 162,
+              "remaining": 27951
+            },
+            {
+              "rule_id": "max-word-length-v1",
+              "input": 27951,
+              "dropped": 171,
+              "remaining": 27780
+            },
+            {
+              "rule_id": "hash-frac-v1",
+              "input": 27780,
+              "dropped": 22,
+              "remaining": 27758
+            },
+            {
+              "rule_id": "ellipsis-frac-v1",
+              "input": 27758,
+              "dropped": 3,
+              "remaining": 27755
+            },
+            {
+              "rule_id": "bullet-line-frac-v1",
+              "input": 27755,
+              "dropped": 1,
+              "remaining": 27754
+            },
+            {
+              "rule_id": "ellipsis-line-frac-v1",
+              "input": 27754,
+              "dropped": 23,
+              "remaining": 27731
+            },
+            {
+              "rule_id": "alpha-word-frac-v1",
+              "input": 27731,
+              "dropped": 17001,
+              "remaining": 10730
+            },
+            {
+              "rule_id": "min-stop-words-v1",
+              "input": 10730,
+              "dropped": 4169,
+              "remaining": 6561
+            },
+            {
+              "rule_id": "empty-text-v1",
+              "input": 6561,
+              "dropped": 0,
+              "remaining": 6561
+            },
+            {
+              "rule_id": "dup-para-frac-v1",
+              "input": 6561,
+              "dropped": 0,
+              "remaining": 6561
+            },
+            {
+              "rule_id": "dup-para-char-frac-v1",
+              "input": 6561,
+              "dropped": 0,
+              "remaining": 6561
+            },
+            {
+              "rule_id": "dup-line-frac-v1",
+              "input": 6561,
+              "dropped": 1815,
+              "remaining": 4746
+            },
+            {
+              "rule_id": "dup-line-char-frac-v1",
+              "input": 4746,
+              "dropped": 164,
+              "remaining": 4582
+            },
+            {
+              "rule_id": "top-2-gram-v1",
+              "input": 4582,
+              "dropped": 8,
+              "remaining": 4574
+            },
+            {
+              "rule_id": "top-3-gram-v1",
+              "input": 4574,
+              "dropped": 19,
+              "remaining": 4555
+            },
+            {
+              "rule_id": "top-4-gram-v1",
+              "input": 4555,
+              "dropped": 11,
+              "remaining": 4544
+            },
+            {
+              "rule_id": "dup-5-gram-v1",
+              "input": 4544,
+              "dropped": 229,
+              "remaining": 4315
+            },
+            {
+              "rule_id": "dup-6-gram-v1",
+              "input": 4315,
+              "dropped": 25,
+              "remaining": 4290
+            },
+            {
+              "rule_id": "dup-7-gram-v1",
+              "input": 4290,
+              "dropped": 21,
+              "remaining": 4269
+            },
+            {
+              "rule_id": "dup-8-gram-v1",
+              "input": 4269,
+              "dropped": 22,
+              "remaining": 4247
+            },
+            {
+              "rule_id": "dup-9-gram-v1",
+              "input": 4247,
+              "dropped": 30,
+              "remaining": 4217
+            },
+            {
+              "rule_id": "dup-10-gram-v1",
+              "input": 4217,
+              "dropped": 25,
+              "remaining": 4192
+            }
+          ]
+        }
+      },
+      "audit": {
+        "verified_sides": 63,
+        "possible_sides": 84,
+        "sample_rows": 2000,
+        "recovered": {
+          "fineweb-nonblank-lines-v1": {
+            "documents": 0,
+            "gpt2_tokens": 0
+          },
+          "fineweb-line-punct-frac-v1": {
+            "documents": 18,
+            "gpt2_tokens": 32633
+          },
+          "fineweb-short-line-frac-v1": {
+            "documents": 57,
+            "gpt2_tokens": 116808
+          },
+          "fineweb-dup-line-char-frac-v1": {
+            "documents": 3,
+            "gpt2_tokens": 12423
+          }
+        }
+      },
+      "reference": {
+        "configured_mismatches": 0,
+        "spacy_sample_rows": 2000,
+        "spacy_differences": {
+          "fineweb-quality-v1": {
+            "first_reason_changes": 308,
+            "keep_drop_flips": 14
+          },
+          "gopher-v1": {
+            "first_reason_changes": 392,
+            "keep_drop_flips": 80
+          }
+        }
+      }
+    },
+    "2024-46": {
+      "wet": "data/demo/common-crawl/CC-MAIN-2024-46/CC-MAIN-20241101184224-20241101214224-00000.warc.wet.gz",
+      "sha256": "68e2ae1ddf200b6ec5d0ccbe052995223634558ebef426f4e3ba22f71931cb5c",
+      "totals": {
+        "fineweb-quality-v1": {
+          "rows_read": 29800,
+          "rows_kept": 1262,
+          "rows_dropped": 28538,
+          "funnel": [
+            {
+              "rule_id": "empty-text-v1",
+              "input": 29800,
+              "dropped": 0,
+              "remaining": 29800
+            },
+            {
+              "rule_id": "dup-para-frac-v1",
+              "input": 29800,
+              "dropped": 3,
+              "remaining": 29797
+            },
+            {
+              "rule_id": "dup-para-char-frac-v1",
+              "input": 29797,
+              "dropped": 0,
+              "remaining": 29797
+            },
+            {
+              "rule_id": "dup-line-frac-v1",
+              "input": 29797,
+              "dropped": 7460,
+              "remaining": 22337
+            },
+            {
+              "rule_id": "dup-line-char-frac-v1",
+              "input": 22337,
+              "dropped": 826,
+              "remaining": 21511
+            },
+            {
+              "rule_id": "top-2-gram-v1",
+              "input": 21511,
+              "dropped": 566,
+              "remaining": 20945
+            },
+            {
+              "rule_id": "top-3-gram-v1",
+              "input": 20945,
+              "dropped": 373,
+              "remaining": 20572
+            },
+            {
+              "rule_id": "top-4-gram-v1",
+              "input": 20572,
+              "dropped": 419,
+              "remaining": 20153
+            },
+            {
+              "rule_id": "dup-5-gram-v1",
+              "input": 20153,
+              "dropped": 2490,
+              "remaining": 17663
+            },
+            {
+              "rule_id": "dup-6-gram-v1",
+              "input": 17663,
+              "dropped": 131,
+              "remaining": 17532
+            },
+            {
+              "rule_id": "dup-7-gram-v1",
+              "input": 17532,
+              "dropped": 109,
+              "remaining": 17423
+            },
+            {
+              "rule_id": "dup-8-gram-v1",
+              "input": 17423,
+              "dropped": 98,
+              "remaining": 17325
+            },
+            {
+              "rule_id": "dup-9-gram-v1",
+              "input": 17325,
+              "dropped": 116,
+              "remaining": 17209
+            },
+            {
+              "rule_id": "dup-10-gram-v1",
+              "input": 17209,
+              "dropped": 137,
+              "remaining": 17072
+            },
+            {
+              "rule_id": "min-words-v1",
+              "input": 17072,
+              "dropped": 425,
+              "remaining": 16647
+            },
+            {
+              "rule_id": "max-words-v1",
+              "input": 16647,
+              "dropped": 0,
+              "remaining": 16647
+            },
+            {
+              "rule_id": "min-word-length-v1",
+              "input": 16647,
+              "dropped": 43,
+              "remaining": 16604
+            },
+            {
+              "rule_id": "max-word-length-v1",
+              "input": 16604,
+              "dropped": 158,
+              "remaining": 16446
+            },
+            {
+              "rule_id": "hash-frac-v1",
+              "input": 16446,
+              "dropped": 17,
+              "remaining": 16429
+            },
+            {
+              "rule_id": "ellipsis-frac-v1",
+              "input": 16429,
+              "dropped": 1,
+              "remaining": 16428
+            },
+            {
+              "rule_id": "bullet-line-frac-v1",
+              "input": 16428,
+              "dropped": 0,
+              "remaining": 16428
+            },
+            {
+              "rule_id": "ellipsis-line-frac-v1",
+              "input": 16428,
+              "dropped": 15,
+              "remaining": 16413
+            },
+            {
+              "rule_id": "alpha-word-frac-v1",
+              "input": 16413,
+              "dropped": 9474,
+              "remaining": 6939
+            },
+            {
+              "rule_id": "min-stop-words-v1",
+              "input": 6939,
+              "dropped": 2748,
+              "remaining": 4191
+            },
+            {
+              "rule_id": "fineweb-nonblank-lines-v1",
+              "input": 4191,
+              "dropped": 0,
+              "remaining": 4191
+            },
+            {
+              "rule_id": "fineweb-line-punct-frac-v1",
+              "input": 4191,
+              "dropped": 2192,
+              "remaining": 1999
+            },
+            {
+              "rule_id": "fineweb-short-line-frac-v1",
+              "input": 1999,
+              "dropped": 708,
+              "remaining": 1291
+            },
+            {
+              "rule_id": "fineweb-dup-line-char-frac-v1",
+              "input": 1291,
+              "dropped": 29,
+              "remaining": 1262
+            }
+          ]
+        },
+        "gopher-v1": {
+          "rows_read": 29800,
+          "rows_kept": 4191,
+          "rows_dropped": 25609,
+          "funnel": [
+            {
+              "rule_id": "min-words-v1",
+              "input": 29800,
+              "dropped": 1490,
+              "remaining": 28310
+            },
+            {
+              "rule_id": "max-words-v1",
+              "input": 28310,
+              "dropped": 11,
+              "remaining": 28299
+            },
+            {
+              "rule_id": "min-word-length-v1",
+              "input": 28299,
+              "dropped": 160,
+              "remaining": 28139
+            },
+            {
+              "rule_id": "max-word-length-v1",
+              "input": 28139,
+              "dropped": 182,
+              "remaining": 27957
+            },
+            {
+              "rule_id": "hash-frac-v1",
+              "input": 27957,
+              "dropped": 41,
+              "remaining": 27916
+            },
+            {
+              "rule_id": "ellipsis-frac-v1",
+              "input": 27916,
+              "dropped": 11,
+              "remaining": 27905
+            },
+            {
+              "rule_id": "bullet-line-frac-v1",
+              "input": 27905,
+              "dropped": 1,
+              "remaining": 27904
+            },
+            {
+              "rule_id": "ellipsis-line-frac-v1",
+              "input": 27904,
+              "dropped": 24,
+              "remaining": 27880
+            },
+            {
+              "rule_id": "alpha-word-frac-v1",
+              "input": 27880,
+              "dropped": 16950,
+              "remaining": 10930
+            },
+            {
+              "rule_id": "min-stop-words-v1",
+              "input": 10930,
+              "dropped": 4357,
+              "remaining": 6573
+            },
+            {
+              "rule_id": "empty-text-v1",
+              "input": 6573,
+              "dropped": 0,
+              "remaining": 6573
+            },
+            {
+              "rule_id": "dup-para-frac-v1",
+              "input": 6573,
+              "dropped": 1,
+              "remaining": 6572
+            },
+            {
+              "rule_id": "dup-para-char-frac-v1",
+              "input": 6572,
+              "dropped": 0,
+              "remaining": 6572
+            },
+            {
+              "rule_id": "dup-line-frac-v1",
+              "input": 6572,
+              "dropped": 1866,
+              "remaining": 4706
+            },
+            {
+              "rule_id": "dup-line-char-frac-v1",
+              "input": 4706,
+              "dropped": 165,
+              "remaining": 4541
+            },
+            {
+              "rule_id": "top-2-gram-v1",
+              "input": 4541,
+              "dropped": 6,
+              "remaining": 4535
+            },
+            {
+              "rule_id": "top-3-gram-v1",
+              "input": 4535,
+              "dropped": 2,
+              "remaining": 4533
+            },
+            {
+              "rule_id": "top-4-gram-v1",
+              "input": 4533,
+              "dropped": 9,
+              "remaining": 4524
+            },
+            {
+              "rule_id": "dup-5-gram-v1",
+              "input": 4524,
+              "dropped": 226,
+              "remaining": 4298
+            },
+            {
+              "rule_id": "dup-6-gram-v1",
+              "input": 4298,
+              "dropped": 19,
+              "remaining": 4279
+            },
+            {
+              "rule_id": "dup-7-gram-v1",
+              "input": 4279,
+              "dropped": 13,
+              "remaining": 4266
+            },
+            {
+              "rule_id": "dup-8-gram-v1",
+              "input": 4266,
+              "dropped": 15,
+              "remaining": 4251
+            },
+            {
+              "rule_id": "dup-9-gram-v1",
+              "input": 4251,
+              "dropped": 27,
+              "remaining": 4224
+            },
+            {
+              "rule_id": "dup-10-gram-v1",
+              "input": 4224,
+              "dropped": 33,
+              "remaining": 4191
+            }
+          ]
+        }
+      },
+      "audit": {
+        "verified_sides": 63,
+        "possible_sides": 84,
+        "sample_rows": 2000,
+        "recovered": {
+          "fineweb-nonblank-lines-v1": {
+            "documents": 0,
+            "gpt2_tokens": 0
+          },
+          "fineweb-line-punct-frac-v1": {
+            "documents": 20,
+            "gpt2_tokens": 90580
+          },
+          "fineweb-short-line-frac-v1": {
+            "documents": 47,
+            "gpt2_tokens": 59996
+          },
+          "fineweb-dup-line-char-frac-v1": {
+            "documents": 1,
+            "gpt2_tokens": 1681
+          }
+        }
+      },
+      "reference": {
+        "configured_mismatches": 0,
+        "spacy_sample_rows": 2000,
+        "spacy_differences": {
+          "fineweb-quality-v1": {
+            "first_reason_changes": 325,
+            "keep_drop_flips": 16
+          },
+          "gopher-v1": {
+            "first_reason_changes": 406,
+            "keep_drop_flips": 94
+          }
+        }
+      }
+    }
+  },
+  "extraction": {
+    "matched_captures": 29385,
+    "sample_rows": 256,
+    "extraction_failures": 6,
+    "keep_drop_flips": {
+      "wet_drop_warc_keep": 23,
+      "wet_keep_warc_drop": 3
+    },
+    "first_reason_changes": 155,
+    "warc_sha256": "373444172476f97a9c7fd64e5faf0c736188f861fff133ef7fb8ce7b7bb1e845",
+    "trafilatura": "1.11.0"
+  }
+}

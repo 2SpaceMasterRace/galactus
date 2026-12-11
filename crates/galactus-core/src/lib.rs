@@ -24,7 +24,7 @@ pub use minhash::{
     minhash_dedup,
 };
 pub use quality::{
-    QualityOptions, QualityProgress, QualitySelection, QualityStats, RuleCounts,
+    QualityError, QualityOptions, QualityProgress, QualitySelection, QualityStats, RuleCounts,
     RuleSelectionError, quality_filter,
 };
 pub use url_dedup::{UrlOptions, UrlProgress, UrlStats, url_dedup};

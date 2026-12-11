@@ -49,26 +49,16 @@ fn ingest(input: &Path, output: &Path) -> Command {
     command
 }
 
-#[test]
-fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
-    let temp = tempfile::tempdir()?;
-    let input = temp.path().join("input");
-    let destination = temp.path().join("filtered");
-    let retained = "fn main() {\n    println!(\"héllo\");\n}";
-    fs::create_dir(&input)?;
+fn write_text_run(input: &Path, texts: &[Option<&str>]) -> Result<()> {
+    fs::create_dir(input)?;
     let columns: [(&str, ArrayRef); 2] = [
         (
             "doc_id",
-            Arc::new(StringArray::from(vec!["function", "notes", "assignment"])),
+            Arc::new(StringArray::from_iter_values(
+                (0..texts.len()).map(|row| format!("source-{row}")),
+            )),
         ),
-        (
-            "text",
-            Arc::new(StringArray::from(vec![
-                retained,
-                "# export\n# export",
-                "x = 1",
-            ])),
-        ),
+        ("text", Arc::new(StringArray::from(texts.to_vec()))),
     ];
     let batch = RecordBatch::try_from_iter(columns)?;
     let mut writer = ArrowWriter::try_new(
@@ -80,7 +70,22 @@ fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
     writer.close()?;
     fs::write(
         input.join("manifest.json"),
-        r#"{"schema_version":1,"documents":"documents.parquet","rows":3}"#,
+        serde_json::to_vec(&json!({
+            "schema_version": 1, "documents": "documents.parquet", "rows": texts.len(),
+        }))?,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let destination = temp.path().join("filtered");
+    let retained = "fn main() {\n    println!(\"héllo\");\n}";
+    write_text_run(
+        &input,
+        &[Some(retained), Some("# export\n# export"), Some("x = 1")],
     )?;
 
     cargo_bin_cmd!("galactus")
@@ -134,6 +139,36 @@ fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
     let stats: Value = serde_json::from_slice(&fs::read(output.join("stats.json"))?)?;
     assert_eq!(stats["funnel"][0]["dropped"], 1);
     assert_eq!(stats["funnel"][0]["remaining"], 2);
+    Ok(())
+}
+
+#[test]
+fn quality_filter_does_not_publish_after_a_later_batch_fails() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let destination = temp.path().join("filtered");
+    write_text_run(&input, &[Some("x = 1"), None])?;
+    let assertion = cargo_bin_cmd!("galactus")
+        .arg("filter")
+        .arg(&input)
+        .arg(&destination)
+        .args(["--rules", "dup-line-frac-v1", "--batch-rows", "1"])
+        .assert()
+        .code(1);
+    let stderr = std::str::from_utf8(&assertion.get_output().stderr)?;
+    assert!(stderr.contains("null text at document row 1"), "{stderr}");
+    let output = fs::read_dir(destination)?.next().unwrap()?.path();
+    assert!(
+        output.join("documents.parquet").is_file(),
+        "writing had started"
+    );
+    assert!(
+        !output.join("manifest.json").exists(),
+        "failed run was published"
+    );
+    let events = fs::read_to_string(output.join("events.jsonl"))?;
+    assert!(events.contains("stage_failed"), "{events}");
+    assert!(!events.contains("stage_finished"), "{events}");
     Ok(())
 }
 

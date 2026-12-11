@@ -228,10 +228,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 &destination,
                 options,
                 |progress: QualityProgress| {
-                    if bar.length() != Some(progress.rows_total) {
-                        bar.set_length(progress.rows_total);
-                    }
-                    bar.set_position(progress.rows_read);
+                    terminal::advance(&bar, progress.rows_total, progress.rows_read);
                 },
             );
             bar.finish_and_clear();

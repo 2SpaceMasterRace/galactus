@@ -2,9 +2,11 @@
 
 import re
 from collections import Counter
+from functools import cache
 from math import inf, nextafter
 
 import regex
+from datatrove.data import Document
 from datatrove.pipeline.filters import (
     FineWebQualityFilter,
     GopherQualityFilter,
@@ -16,6 +18,27 @@ from datatrove.utils.word_tokenizers import WordTokenizer
 from unicodedata2 import category
 
 
+class _UnicodeCharacter(str):
+    def isalpha(self):
+        return category(self).startswith("L")
+
+
+class _UnicodeToken(str):
+    def __iter__(self):
+        return map(_UnicodeCharacter, str(self))
+
+
+@cache
+def _different_letters():
+    # DataTrove iterates token characters and calls the host's isalpha().
+    # Bridge just the code points where host Python and Unicode 18 disagree.
+    return frozenset(
+        c
+        for c in map(chr, range(0x110000))
+        if c.isalpha() != category(c).startswith("L")
+    )
+
+
 class NativeWords(WordTokenizer):
     """Express Galactus's segmentation independently using Unicode 18 categories."""
 
@@ -23,7 +46,12 @@ class NativeWords(WordTokenizer):
 
     def word_tokenize(self, text):
         """Return Unicode word runs and standalone non-whitespace symbols."""
-        return self.pattern.findall(text)
+        tokens = self.pattern.findall(text)
+        differing = _different_letters()
+        return [
+            _UnicodeToken(token) if not differing.isdisjoint(token) else token
+            for token in tokens
+        ]
 
     def sent_tokenize(self, text):
         """Reject sentence tokenization, which the R4 oracle never requests."""
@@ -64,15 +92,76 @@ def filters(language):
     return {
         "repetition": GopherRepetitionFilter(language=language),
         "quality": GopherQualityFilter(language=language),
-        "fineweb": FineWebQualityFilter(
-            language=language,
-            stop_chars=(".", "?", "!"),
-            short_line_length=29,
-            short_line_thr=nextafter(0.67, -inf),
-            char_duplicates_ratio=nextafter(0.10, -inf),
-            new_line_ratio=inf,
-        ),
+        "fineweb": _fineweb(language),
     }
+
+
+def _fineweb(language, **overrides):
+    options = {
+        "stop_chars": (".", "?", "!"),
+        "short_line_length": 29,
+        "line_punct_thr": 0.12,
+        "short_line_thr": nextafter(0.67, -inf),
+        "char_duplicates_ratio": nextafter(0.10, -inf),
+        "new_line_ratio": inf,
+    }
+    return FineWebQualityFilter(language=language, **(options | overrides))
+
+
+def isolated_rejection(rule_id, text):
+    """Run just one DataTrove predicate on a document with a defined score."""
+    rule = rule_id.removesuffix("-v1")
+    language = NativeWords()
+    quality = {
+        "min-words": ("min_doc_words", 50),
+        "max-words": ("max_doc_words", 100_000),
+        "min-word-length": ("min_avg_word_length", 3),
+        "max-word-length": ("max_avg_word_length", 10),
+        "hash-frac": ("max_symbol_word_ratio", 0.10),
+        "ellipsis-frac": ("max_symbol_word_ratio", 0.10),
+        "bullet-line-frac": ("max_bullet_lines_ratio", 0.90),
+        "ellipsis-line-frac": ("max_ellipsis_lines_ratio", 0.30),
+        "alpha-word-frac": ("max_non_alpha_words_ratio", 0.80),
+        "min-stop-words": ("min_stop_words", 2),
+    }
+    if rule in quality:
+        # DataTrove enables both symbol predicates together. Neutralize the
+        # other numerator with standalone symbols, preserving the word count.
+        if rule == "hash-frac":
+            text = text.replace("...", ",,,").replace("…", ",")
+        if rule == "ellipsis-frac":
+            text = text.replace("#", "@")
+        key, cutoff = quality[rule]
+        options = dict.fromkeys(k for k, _ in quality.values())
+        filter_ = GopherQualityFilter(language=language, **(options | {key: cutoff}))
+    elif rule.startswith("fineweb-"):
+        filter_ = _fineweb(
+            language,
+            line_punct_thr=0.12 if rule == "fineweb-line-punct-frac" else 0,
+            short_line_thr=nextafter(0.67, -inf)
+            if rule == "fineweb-short-line-frac"
+            else inf,
+            char_duplicates_ratio=nextafter(0.10, -inf)
+            if rule == "fineweb-dup-line-char-frac"
+            else inf,
+        )
+    else:
+        options = {
+            "dup_para_frac": 0.30 if rule == "dup-para-frac" else None,
+            "dup_para_char_frac": 0.20 if rule == "dup-para-char-frac" else None,
+            "dup_line_frac": 0.30 if rule == "dup-line-frac" else None,
+            "dup_line_char_frac": 0.20 if rule == "dup-line-char-frac" else None,
+            "top_n_grams": tuple(
+                (n, t)
+                for n, t in ((2, 0.20), (3, 0.18), (4, 0.16))
+                if rule == f"top-{n}-gram"
+            ),
+            "dup_n_grams": tuple(
+                (n, (20 - n) / 100) for n in range(5, 11) if rule == f"dup-{n}-gram"
+            ),
+        }
+        filter_ = GopherRepetitionFilter(language=language, **options)
+    return filter_.filter(Document(text=text, id="boundary")) is not True
 
 
 def decisions(steps, orders, doc):

@@ -1,0 +1,38 @@
+Quality filter
+Read: 29,385
+Kept: 1,247
+Dropped: 28,138
+Elapsed: 26.92 s
+Throughput: 1,092/s
+Run: data/demo/r4/reviewed/2024-51/fineweb/run-VWiiOV
+Files: documents.parquet  decisions.parquet  stats.json
+
+Rule                                   Input      Dropped    Remaining
+empty-text-v1                         29,385            0       29,385
+dup-para-frac-v1                      29,385            2       29,383
+dup-para-char-frac-v1                 29,383            0       29,383
+dup-line-frac-v1                      29,383        7,295       22,088
+dup-line-char-frac-v1                 22,088          814       21,274
+top-2-gram-v1                         21,274          413       20,861
+top-3-gram-v1                         20,861          339       20,522
+top-4-gram-v1                         20,522          403       20,119
+dup-5-gram-v1                         20,119        2,434       17,685
+dup-6-gram-v1                         17,685          147       17,538
+dup-7-gram-v1                         17,538          129       17,409
+dup-8-gram-v1                         17,409           78       17,331
+dup-9-gram-v1                         17,331          141       17,190
+dup-10-gram-v1                        17,190          125       17,065
+min-words-v1                          17,065          407       16,658
+max-words-v1                          16,658            0       16,658
+min-word-length-v1                    16,658           61       16,597
+max-word-length-v1                    16,597          143       16,454
+hash-frac-v1                          16,454           11       16,443
+ellipsis-frac-v1                      16,443            1       16,442
+bullet-line-frac-v1                   16,442            0       16,442
+ellipsis-line-frac-v1                 16,442           12       16,430
+alpha-word-frac-v1                    16,430        9,657        6,773
+min-stop-words-v1                      6,773        2,581        4,192
+fineweb-nonblank-lines-v1              4,192            0        4,192
+fineweb-line-punct-frac-v1             4,192        2,209        1,983
+fineweb-short-line-frac-v1             1,983          699        1,284
+fineweb-dup-line-char-frac-v1          1,284           37        1,247

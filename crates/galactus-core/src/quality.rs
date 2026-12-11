@@ -154,6 +154,32 @@ pub struct QualityStats {
     pub elapsed_seconds: f64,
 }
 
+/// Why a quality filter run could not complete.
+#[derive(Debug)]
+pub enum QualityError {
+    /// The input run, a document, or the requested batch size needs correction.
+    Input(anyhow::Error),
+    /// The stage could not read, write, or publish a fresh run.
+    Run(anyhow::Error),
+}
+
+impl fmt::Display for QualityError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Input(_) => f.write_str("invalid or unreadable quality input"),
+            Self::Run(_) => f.write_str("quality filter run failed"),
+        }
+    }
+}
+
+impl std::error::Error for QualityError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Input(error) | Self::Run(error) => Some(error.as_ref()),
+        }
+    }
+}
+
 #[derive(Serialize)]
 struct Manifest<'a> {
     schema_version: u32,
@@ -192,17 +218,21 @@ impl From<Rule> for RuleSpec {
 ///
 /// # Errors
 ///
-/// Fails for invalid input schema or batch size, invalid document rows, or
-/// failed reads or writes. Only a fully written run publishes a manifest.
+/// Returns [`QualityError::Input`] for input setup or invalid rows, and
+/// [`QualityError::Run`] for execution or publication failures. Retrying after
+/// correcting the cause creates a fresh run; the input and prior runs are
+/// immutable, and an incomplete directory has no manifest.
 pub fn quality_filter(
     input: &Path,
     destination: &Path,
     options: QualityOptions,
     on_progress: impl FnMut(QualityProgress),
-) -> Result<(PathBuf, QualityStats)> {
+) -> Result<(PathBuf, QualityStats), QualityError> {
     let start = Instant::now();
-    let input = DocumentRun::open(input)?;
-    let (reader, documents) = input.reader(options.batch_rows, &["text", "doc_id"])?;
+    let input = DocumentRun::open(input).map_err(QualityError::Input)?;
+    let (reader, documents) = input
+        .reader(options.batch_rows, &["text", "doc_id"])
+        .map_err(QualityError::Input)?;
     let score_fields = Fields::from(vec![
         Field::new("rule_id", DataType::Utf8, false),
         Field::new("numerator", DataType::UInt64, true),
@@ -246,7 +276,12 @@ pub fn quality_filter(
             )
         },
         on_progress,
-    )?;
+    )
+    .map_err(|error| {
+        error
+            .downcast::<QualityError>()
+            .unwrap_or_else(QualityError::Run)
+    })?;
 
     let stats = QualityStats {
         funnel: rules
@@ -269,21 +304,24 @@ pub fn quality_filter(
         elapsed_seconds: start.elapsed().as_secs_f64(),
     };
     let output = written.output.path().to_owned();
-    written.output.publish(
-        &stats,
-        &Manifest {
-            schema_version: 1,
-            operation: "quality",
-            input: &input.path,
-            documents: DOCUMENTS,
-            decisions: DECISIONS,
-            rows: rows.rows_kept,
-            recipe: options.selection.recipe,
-            rules: rules.iter().copied().map(RuleSpec::from).collect(),
-            batch_rows: options.batch_rows,
-            audit: options.audit,
-        },
-    )?;
+    written
+        .output
+        .publish(
+            &stats,
+            &Manifest {
+                schema_version: 1,
+                operation: "quality",
+                input: &input.path,
+                documents: DOCUMENTS,
+                decisions: DECISIONS,
+                rows: rows.rows_kept,
+                recipe: options.selection.recipe,
+                rules: rules.iter().copied().map(RuleSpec::from).collect(),
+                batch_rows: options.batch_rows,
+                audit: options.audit,
+            },
+        )
+        .map_err(QualityError::Run)?;
     Ok((output, stats))
 }
 
@@ -302,16 +340,17 @@ fn classify(
     let mut reasons = StringBuilder::new();
     let mut numerators = UInt64Builder::with_capacity(size);
     let mut denominators = UInt64Builder::with_capacity(size);
-    let mut audit = score_fields
-        .map(|fields| ListBuilder::new(StructBuilder::from_fields(fields.clone(), size)));
+    let mut audit = score_fields.map(|fields| AuditScores::new(fields, size));
     for row in 0..size {
-        let doc = Document::new(document_text(texts, ids, row, rows.rows_read)?);
+        let doc = Document::new(
+            document_text(texts, ids, row, rows.rows_read).map_err(QualityError::Input)?,
+        );
         let mut first = None;
         for (index, &rule) in rules.iter().enumerate() {
             let measure = doc.measure(rule);
             let rejected = measure.map(|value| rule.cutoff().rejects(value));
             if let Some(audit) = &mut audit {
-                append_score(audit.values(), rule, measure, rejected);
+                audit.score(rule, measure, rejected);
             }
             if let Some(value) = measure.filter(|_| rejected == Some(true) && first.is_none()) {
                 first = Some((rule, value));
@@ -322,7 +361,7 @@ fn classify(
             }
         }
         if let Some(audit) = &mut audit {
-            audit.append(true);
+            audit.builder.append(true);
         }
         keep.append_value(first.is_none());
         reasons.append_option(first.map(|(rule, _)| rule.id()));
@@ -334,8 +373,13 @@ fn classify(
     }
     let keep = keep.finish();
     let audit = audit.map_or_else(
-        || new_null_array(schema.field(6).data_type(), size),
-        |mut builder| Arc::new(builder.finish()),
+        || {
+            let field = schema
+                .field_with_name("rule_scores")
+                .expect("quality decision schema defines rule_scores");
+            new_null_array(field.data_type(), size)
+        },
+        |mut audit| Arc::new(audit.builder.finish()),
     );
     let decisions = RecordBatch::try_new(
         schema.clone(),
@@ -356,27 +400,38 @@ fn classify(
     })
 }
 
-fn append_score(
-    builder: &mut StructBuilder,
-    rule: Rule,
-    measure: Option<Measure>,
-    rejected: Option<bool>,
-) {
-    builder
-        .field_builder::<StringBuilder>(0)
-        .unwrap()
-        .append_value(rule.id());
-    builder
-        .field_builder::<UInt64Builder>(1)
-        .unwrap()
-        .append_option(measure.map(|v| v.numerator));
-    builder
-        .field_builder::<UInt64Builder>(2)
-        .unwrap()
-        .append_option(measure.map(|v| v.denominator));
-    builder
-        .field_builder::<BooleanBuilder>(3)
-        .unwrap()
-        .append_option(rejected);
-    builder.append(true);
+struct AuditScores {
+    builder: ListBuilder<StructBuilder>,
+    columns: [usize; 4],
+}
+
+impl AuditScores {
+    fn new(fields: &Fields, capacity: usize) -> Self {
+        let columns = ["rule_id", "numerator", "denominator", "rejected"]
+            .map(|name| fields.find(name).expect("audit field exists").0);
+        let builder = ListBuilder::new(StructBuilder::from_fields(fields.clone(), capacity));
+        Self { builder, columns }
+    }
+
+    fn score(&mut self, rule: Rule, measure: Option<Measure>, rejected: Option<bool>) {
+        let [rule_id, numerator, denominator, verdict] = self.columns;
+        let builder = self.builder.values();
+        builder
+            .field_builder::<StringBuilder>(rule_id)
+            .unwrap()
+            .append_value(rule.id());
+        builder
+            .field_builder::<UInt64Builder>(numerator)
+            .unwrap()
+            .append_option(measure.map(|v| v.numerator));
+        builder
+            .field_builder::<UInt64Builder>(denominator)
+            .unwrap()
+            .append_option(measure.map(|v| v.denominator));
+        builder
+            .field_builder::<BooleanBuilder>(verdict)
+            .unwrap()
+            .append_option(rejected);
+        builder.append(true);
+    }
 }

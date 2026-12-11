@@ -15,6 +15,8 @@ survivor's complete input row and order. `decisions.parquet` has one row per
 input, with a versioned first-rejection reason and its exact numerator and
 denominator. Kept rows have no rejection reason. `stats.json` includes the
 ordered funnel, and `manifest.json` publishes the run and records the cutoffs.
+For replay, use the run's `events.jsonl` (for example,
+`data/demo/r4/validation-new/2024-51/fineweb/run-*/events.jsonl` after validation).
 
 Select exactly one `--recipe` or `--rules`. For instance, `--rules
 dup-line-frac-v1` applies just the repeated-line rule to a code, book, or other
@@ -55,8 +57,10 @@ shard for audit. A rule recovers a document if it is the *only* rejection on
 that document. For each threshold side, it takes the closest observed score
 within one percentage point for fractions, 0.1 characters for mean lengths,
 or one item for counts. It independently recomputes the score and invokes
-the same native CLI with just that rule. `untested` means the shard did not
-provide an example on that side within the tolerance.
+the same native CLI and configured DataTrove with just that rule. `untested`
+means the shard did not provide an example on that side within the tolerance.
+Both recipes rerun at batch sizes 256 and 1,024. The FineWeb-quality replay
+also compares every audit score at both sizes.
 
 For extraction, it hashes matched WARC record IDs to select 256 captures.
 The WET `WARC-Refers-To` value joins to the raw response `WARC-Record-ID`.
@@ -96,9 +100,10 @@ states `≤ 0.12` for its final ablation. This recipe uses the lecture's
 punctuation cutoff and the paper's other two cutoffs. DataTrove's default
 duplicate-character cutoff is `> 0.01` and its default tokenizer is English
 spaCy. The oracle sets the same cutoffs and compares an independent
-implementation of the native token boundaries. On the fixed audit sample,
-a second comparison keeps the cutoffs fixed and changes only the tokenizer
-to spaCy. This recipe does
+implementation of the native token boundaries. Where Python's `isalpha()`
+and Unicode 18 disagree, the oracle supplies Unicode 18 letter membership.
+On the fixed audit sample, a second comparison keeps the cutoffs fixed and
+uses DataTrove's spaCy tokenizer and Python alphabetic check. This recipe does
 not include DataTrove's additional newline/token rule or C4's text edits.
 No scores here establish a downstream training-quality benefit.
 
@@ -108,6 +113,12 @@ No scores here establish a downstream training-quality benefit.
 | --- | ---: | ---: | ---: |
 | `2024-51` | 29,385 | 4,192 | 1,247 |
 | `2024-46` | 29,800 | 4,191 | 1,262 |
+
+Configured DataTrove agreed on the first rejection and survivor membership
+for both recipes on both shards. Using spaCy and the host Python alphabetic
+check instead changed FineWeb-quality's keep/drop decisions on 14 and 16 of
+the 2,000 sampled documents, and Gopher's on 80 and 94, respectively.
+See [terminal output](terminal.txt) and [validation statistics](stats.json).
 
 In the 2,000-document sample per crawl, disabling one FineWeb rule at a time
 returned the following documents and GPT-2 tokens. These are sample totals.

@@ -19,7 +19,14 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 from datatrove.data import Document
-from reference import NativeWords, decisions, filters, measures, starts_rejected
+from reference import (
+    NativeWords,
+    decisions,
+    filters,
+    isolated_rejection,
+    measures,
+    starts_rejected,
+)
 from tokenizers import Tokenizer
 from trafilatura import extract
 from warcio.archiveiterator import ArchiveIterator
@@ -82,15 +89,21 @@ def decision_rows(run, audit=False):
 
 def run_filter(binary, source, destination, *selection):
     destination.mkdir()
-    result = subprocess.run(
-        [binary, "filter", source, destination, *selection],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    (destination / "terminal.txt").write_text(result.stdout, encoding="utf-8")
+    text = run_cli(binary, "filter", source, destination, *selection)
+    (destination / "terminal.txt").write_text(text, encoding="utf-8")
     (run,) = [path for path in destination.iterdir() if path.is_dir()]
     return run
+
+
+def run_cli(binary, *args):
+    try:
+        return subprocess.run(
+            [binary, *args], check=True, capture_output=True, text=True
+        ).stdout
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(
+            f"galactus {args[0]} failed (exit {error.returncode}): {error.stderr.strip()}"
+        ) from error
 
 
 def prepare_run(path, rows):
@@ -315,11 +328,19 @@ def audit_and_boundaries(binary, source, output, directory):
                     rule_id,
                     observation,
                 )
+                rejected = starts_rejected(rule, *observation)
+                assert isolated_rejection(rule_id, text_by_id[doc_id]) == rejected, (
+                    "isolated DataTrove mismatch",
+                    rule_id,
+                    doc_id,
+                    observation,
+                    rejected,
+                )
                 candidates[side] = {
                     "doc_id": doc_id,
                     "numerator": observation[0],
                     "denominator": observation[1],
-                    "rejected": starts_rejected(rule, *observation),
+                    "rejected": rejected,
                 }
             if candidates:
                 run = prepare_run(
@@ -382,11 +403,7 @@ def validate_crawl(binary, output, crawl):
     checksum = digest(wet_file)
     assert checksum == WET[crawl][1], wet_file
     source = directory / "source"
-    subprocess.run(
-        [binary, "ingest", wet_file, "--output", source],
-        check=True,
-        capture_output=True,
-    )
+    run_cli(binary, "ingest", wet_file, "--output", source)
     fineweb = run_filter(
         binary, source, directory / "fineweb", "--recipe", FINEWEB, "--audit"
     )
@@ -398,14 +415,28 @@ def validate_crawl(binary, output, crawl):
         FINEWEB,
         "--batch-rows",
         "1024",
+        "--audit",
     )
     gopher = run_filter(binary, source, directory / "gopher", "--recipe", GOPHER)
-    for run in (fineweb, fineweb_again, gopher):
+    gopher_again = run_filter(
+        binary,
+        source,
+        directory / "gopher-b1024",
+        "--recipe",
+        GOPHER,
+        "--batch-rows",
+        "1024",
+    )
+    for run in (fineweb, fineweb_again, gopher, gopher_again):
         verify_artifacts(source, run)
-    for left, right in zip_longest(
-        decision_rows(fineweb), decision_rows(fineweb_again)
+    for original, rerun, audit in (
+        (fineweb, fineweb_again, True),
+        (gopher, gopher_again, False),
     ):
-        assert left == right, (left, right)
+        for left, right in zip_longest(
+            decision_rows(original, audit), decision_rows(rerun, audit)
+        ):
+            assert left == right, (left, right)
     totals = {}
     for recipe, run in ((FINEWEB, fineweb), (GOPHER, gopher)):
         stats = load(run / "stats.json")
