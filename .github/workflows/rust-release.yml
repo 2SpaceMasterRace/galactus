@@ -228,6 +228,28 @@ jobs:
           TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
         run: ./scripts/update-packaging.sh "$TAG_NAME"
 
+  smoke:
+    name: Smoke-test the released binary
+    if: github.event_name == 'release' || inputs.publish
+    needs: binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Download and verify the Linux binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
+        run: |
+          asset="galactus-$TAG_NAME-x86_64-unknown-linux-gnu.tar.gz"
+          gh release download "$TAG_NAME" --pattern "$asset" --pattern "$asset.sha256" --dir "$RUNNER_TEMP"
+          (cd "$RUNNER_TEMP" && sha256sum -c "$asset.sha256")
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/galactus*/galactus --version
+          "$RUNNER_TEMP"/galactus*/galactus --help >/dev/null
+          "$RUNNER_TEMP"/galactus*/galactus update --check
+
   installer:
     name: Attach install.sh to the release
     if: github.event_name == 'release' || inputs.publish

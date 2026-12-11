@@ -14,8 +14,9 @@ version = "0.1.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/2SpaceMasterRace/galactus"
-homepage = "https://github.com/2SpaceMasterRace/galactus"
 readme = "README.md"
+rust-version = "1.88.0"
+keywords = ["llm", "data-pipeline", "parquet", "deduplication", "etl"]
 
 [workspace.dependencies]
 pyo3 = "0.30.1"
