@@ -331,9 +331,19 @@ Combine curated sources using explicit weights so the training mix is set by the
 
 Convert the corpus text to token IDs using a selected tokenizer.
 
+```sh
+galactus tokenize runs/run-abc runs/
+galactus tokenize runs/run-abc runs/ --tokenizer gpt2-tokenizer.json
+```
+
+Writes `tokenizer.json` and `tokens.parquet` (`doc_id`, `tokens`) and reports
+held-out tokens per byte. See [`demos/06-tokenize`](demos/06-tokenize/README.md).
+
 #### Training a tokenizer
 
-Train a BPE tokenizer on the cleaned corpus as another step in the same pipeline.
+Train a byte-level BPE tokenizer with Hugging Face `tokenizers` on a
+deterministic sample of the corpus (Llama 3's pre-tokenizer, one
+`<|endoftext|>` special token), then encode every document with it.
 
 ### Pack
 

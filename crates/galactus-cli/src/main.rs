@@ -17,8 +17,9 @@ use galactus_core::{
     Benchmark, BloomOptions, BloomProgress, DecontaminateOptions, DecontaminateProgress,
     ExactOptions, ExactProgress, IngestOptions, LinesOptions, LinesProgress, MinhashOptions,
     MinhashPhase, MinhashProgress, QualityOptions, QualityProgress, QualitySelection, Rule,
-    UrlOptions, UrlProgress, bloom_dedup, decontaminate, exact_dedup, ingest, ingest_shards,
-    line_dedup, minhash_dedup, quality_filter, url_dedup,
+    TokenizeOptions, TokenizePhase, TokenizeProgress, UrlOptions, UrlProgress, bloom_dedup,
+    decontaminate, exact_dedup, ingest, ingest_shards, line_dedup, minhash_dedup, quality_filter,
+    tokenize, url_dedup,
 };
 
 mod terminal;
@@ -112,6 +113,37 @@ enum Command {
         /// Only report whether an update is available.
         #[arg(long)]
         check: bool,
+    },
+    /// Train a byte-level BPE tokenizer on a sample of a run, then encode every document.
+    #[command(
+        after_help = "Uses Hugging Face tokenizers with Llama 3's pre-tokenizer (GPT-4 split regex, numbers in runs of 1–3 digits) and one special token, <|endoftext|>, which encoding never adds. The sample and the held-out set are chosen by xxh3 of doc_id, so they do not depend on input order.\n\nExamples:\n  galactus tokenize runs/run-abc runs/\n  galactus tokenize runs/run-abc runs/ --tokenizer data/demo/r4/gpt2-tokenizer.json"
+    )]
+    Tokenize {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Vocabulary size, special token included.
+        #[arg(long, default_value_t = TokenizeOptions::default().vocab_size, conflicts_with = "tokenizer")]
+        vocab_size: NonZeroUsize,
+        /// Most text to train on, sampled by doc_id hash.
+        #[arg(long, default_value_t = TokenizeOptions::default().sample_bytes.get() >> 20, conflicts_with = "tokenizer")]
+        sample_mib: u64,
+        /// Documents kept out of training and measured for tokens per byte.
+        #[arg(long, value_name = "FRACTION", default_value_t = TokenizeOptions::default().held_out)]
+        held_out: f64,
+        /// Encode with this tokenizer.json; skip training.
+        #[arg(long, value_name = "PATH")]
+        tokenizer: Option<PathBuf>,
+        /// Worker threads [default: all cores]. Output does not depend on it.
+        #[arg(long)]
+        threads: Option<NonZeroUsize>,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = TokenizeOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Inspect the local result cache.
     Cache {
@@ -359,6 +391,47 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             bar.finish_and_clear();
             let (output, stats) = result?;
             terminal::decontaminate(&output, &stats).context("write decontamination summary")
+        }
+        Command::Tokenize {
+            input,
+            destination,
+            vocab_size,
+            sample_mib,
+            held_out,
+            tokenizer,
+            threads,
+            batch_rows,
+            no_cache,
+        } => {
+            let sample_bytes = sample_mib
+                .checked_mul(1 << 20)
+                .and_then(NonZeroU64::new)
+                .context("--sample-mib must be at least 1")?;
+            terminal::apply_no_cache(no_cache);
+            let bar = terminal::progress("Sampling");
+            let result = tokenize(
+                &input,
+                &destination,
+                TokenizeOptions {
+                    vocab_size,
+                    sample_bytes,
+                    held_out,
+                    tokenizer,
+                    threads,
+                    batch_rows,
+                },
+                |progress: TokenizeProgress| {
+                    bar.set_message(match progress.phase {
+                        TokenizePhase::Sample => "Sampling",
+                        TokenizePhase::Train => "Training",
+                        TokenizePhase::Encode => "Encoding",
+                    });
+                    terminal::advance(&bar, progress.rows_total, progress.rows_done);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::tokenize(&output, &stats).context("write tokenize summary")
         }
         Command::Filter {
             input,
