@@ -5,7 +5,7 @@ use std::path::Path;
 use console::{Color, Style, Term, measure_text_width};
 use galactus_core::{
     BloomStats, DecontaminateStats, ExactStats, IngestStats, LinesStats, MinhashStats,
-    QualityStats, UrlStats,
+    QualityStats, TokenizeStats, UrlStats,
 };
 use indicatif::{ProgressBar, ProgressStyle};
 
@@ -197,6 +197,75 @@ pub(crate) fn decontaminate(path: &Path, stats: &DecontaminateStats) -> io::Resu
         })
         .collect();
     layout.headed_table(&mut out, ["Record", "Document", "Bytes", "Text"], &examples)
+}
+
+pub(crate) fn tokenize(path: &Path, stats: &TokenizeStats) -> io::Result<()> {
+    let mut metrics = vec![
+        Metric::new("Documents", count(stats.documents)),
+        Metric::new("Text", size(stats.text_bytes)),
+        Metric::new("Tokens", count(stats.tokens)),
+        Metric::new(
+            "Longest",
+            format!("{} tokens", count(stats.max_document_tokens)),
+        ),
+        Metric::new("Vocabulary", count(stats.vocab_size)),
+        Metric::new("Never emitted", count(stats.unused_tokens)).color(Color::Yellow),
+    ];
+    if stats.trained {
+        metrics.push(Metric::new(
+            "Sample",
+            format!(
+                "{} documents, {}",
+                count(stats.sample_documents),
+                size(stats.sample_bytes)
+            ),
+        ));
+    }
+    metrics.extend([
+        Metric::new(
+            "Held out",
+            format!(
+                "{} documents, {}",
+                count(stats.held_out_documents),
+                size(stats.held_out_bytes)
+            ),
+        ),
+        Metric::new(
+            "Tokens/byte",
+            format!("{:.4} held out", stats.held_out_tokens_per_byte),
+        )
+        .color(Color::Cyan),
+        Metric::new("Round trip", count(stats.round_trip_failures) + " failed").color(
+            if stats.round_trip_failures == 0 {
+                Color::Green
+            } else {
+                Color::Red
+            },
+        ),
+        Metric::new("Tokens file", size(stats.tokens_bytes)),
+        Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
+        Metric::new(
+            "Elapsed",
+            format!(
+                "{:.2} s (sample {:.2}, train {:.2}, encode {:.2})",
+                stats.elapsed_seconds,
+                stats.sample_seconds,
+                stats.train_seconds,
+                stats.encode_seconds
+            ),
+        ),
+        Metric::new("Throughput", rate(stats.documents, stats.elapsed_seconds)),
+    ]);
+    summary(
+        "Tokenize",
+        &metrics,
+        path,
+        "tokenizer.json  tokens.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
+    )
 }
 
 fn render_funnel(

@@ -13,6 +13,7 @@ mod line_dedup;
 mod minhash;
 mod output;
 mod quality;
+mod tokenize;
 mod url_dedup;
 mod warc;
 
@@ -33,5 +34,9 @@ pub use minhash::{
 pub use quality::{
     QualityError, QualityOptions, QualityProgress, QualitySelection, QualityStats, RuleCounts,
     RuleSelectionError, quality_filter,
+};
+pub use tokenize::{
+    END_OF_TEXT, SPLIT_PATTERN, TokenizeError, TokenizeOptions, TokenizePhase, TokenizeProgress,
+    TokenizeStats, tokenize,
 };
 pub use url_dedup::{UrlOptions, UrlProgress, UrlStats, url_dedup};
