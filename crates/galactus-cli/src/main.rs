@@ -15,11 +15,12 @@ use terminal::ACCENT_ANSI;
 
 use galactus_core::{
     Benchmark, BloomOptions, BloomProgress, DecontaminateOptions, DecontaminateProgress,
-    ExactOptions, ExactProgress, IngestOptions, LinesOptions, LinesProgress, MinhashOptions,
-    MinhashPhase, MinhashProgress, PackOptions, PackPhase, PackProgress, PackStrategy,
-    QualityOptions, QualityProgress, QualitySelection, Rule, TokenizeOptions, TokenizePhase,
-    TokenizeProgress, UrlOptions, UrlProgress, bloom_dedup, decontaminate, exact_dedup, ingest,
-    ingest_shards, line_dedup, minhash_dedup, pack, quality_filter, tokenize, url_dedup,
+    ExactOptions, ExactProgress, IngestOptions, LineageOptions, LineagePhase, LineageProgress,
+    LinesOptions, LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, PackOptions,
+    PackPhase, PackProgress, PackStrategy, QualityOptions, QualityProgress, QualitySelection, Rule,
+    TokenizeOptions, TokenizePhase, TokenizeProgress, TraceOptions, TraceTarget, UrlOptions,
+    UrlProgress, bloom_dedup, decontaminate, exact_dedup, ingest, ingest_shards, line_dedup,
+    lineage, minhash_dedup, pack, quality_filter, tokenize, trace, url_dedup,
 };
 
 mod terminal;
@@ -184,6 +185,45 @@ enum Command {
         /// Do not read or store results in the local cache.
         #[arg(long)]
         no_cache: bool,
+    },
+    /// Merge a run chain's decisions, tokens and spans into one lineage table.
+    #[command(
+        after_help = "Follows each manifest's input from a pack run back to ingest and checks every file's SHA-256 against the chain. Fails if any ingested document does not end in exactly one state (dropped by one stage, or packed with every token in one span), or any valid token is not in exactly one span.\n\nExamples:\n  galactus lineage runs/run-pack runs/"
+    )]
+    Lineage {
+        /// A completed `galactus pack` run.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = LineageOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
+    },
+    /// Trace a packed sequence, or a document, back to its source record.
+    #[command(
+        group(ArgGroup::new("target").required(true).args(["sequence_id", "doc"])),
+        after_help = "A sequence shows its spans, each document's per-stage decisions and its source record. A document shows its decisions and the sequences that hold its tokens: the ones to rebuild if it is deleted.\n\nExamples:\n  galactus trace runs/run-lineage 40210\n  galactus trace runs/run-lineage --doc sha256:6930…:17 --source"
+    )]
+    Trace {
+        /// A completed `galactus lineage` run.
+        lineage: PathBuf,
+        /// The sequence to trace.
+        sequence_id: Option<u64>,
+        /// Trace this document instead.
+        #[arg(long, value_name = "DOC_ID")]
+        doc: Option<String>,
+        /// Also read each document's source record at its stored offset.
+        #[arg(long)]
+        source: bool,
+        /// Bytes of text shown per span.
+        #[arg(long, value_name = "BYTES", default_value_t = TraceOptions::default().preview_bytes)]
+        preview: usize,
+        /// Print JSON on stdout.
+        #[arg(long)]
+        json: bool,
     },
     /// Inspect the local result cache.
     Cache {
@@ -407,6 +447,63 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             let info = update::run(check)?;
             terminal::update(&info.current, &info.latest, &info.status)
                 .context("write update summary")
+        }
+        Command::Lineage {
+            input,
+            destination,
+            batch_rows,
+            no_cache,
+        } => {
+            terminal::apply_no_cache(no_cache);
+            let bar = terminal::progress("Verifying");
+            let result = lineage(
+                &input,
+                &destination,
+                LineageOptions { batch_rows },
+                |progress: LineageProgress| {
+                    bar.set_message(match progress.phase {
+                        LineagePhase::Verify => "Verifying",
+                        LineagePhase::Decisions => "Decisions",
+                        LineagePhase::Sequences => "Sequences",
+                        LineagePhase::Tokens => "Tokens",
+                        LineagePhase::Write => "Writing",
+                    });
+                    terminal::advance(&bar, progress.total, progress.done);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::lineage(&output, &stats).context("write lineage summary")
+        }
+        Command::Trace {
+            lineage,
+            sequence_id,
+            doc,
+            source,
+            preview,
+            json,
+        } => {
+            let target = match (sequence_id, doc) {
+                (Some(id), None) => TraceTarget::Sequence(id),
+                (None, Some(doc)) => TraceTarget::Document(doc),
+                _ => anyhow::bail!("give a sequence ID or --doc, not both"),
+            };
+            let result = trace(
+                &lineage,
+                &target,
+                TraceOptions {
+                    source,
+                    preview_bytes: preview,
+                },
+            )?;
+            if json {
+                serde_json::to_writer(std::io::stdout().lock(), &result)
+                    .context("write trace JSON")?;
+                println!();
+                Ok(())
+            } else {
+                terminal::trace(&result).context("write trace")
+            }
         }
         Command::Cache { command } => match command {
             CacheCommand::List => {

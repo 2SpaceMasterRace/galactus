@@ -1,0 +1,25 @@
+{
+  "chain": [
+    "ingest",
+    "decontaminate",
+    "tokenize",
+    "pack"
+  ],
+  "documents": 590913,
+  "packed": 590898,
+  "dropped": {
+    "decontaminate": 15
+  },
+  "edited": 0,
+  "inexact": 0,
+  "sequences": 325903,
+  "spans": 730110,
+  "tokens": 1329144088,
+  "verified_bytes": 8179589022,
+  "verify_seconds": 1.340261833,
+  "build_seconds": 27.499378958,
+  "write_seconds": 0.6107985,
+  "lineage_bytes": 51020341,
+  "spans_bytes": 11486087,
+  "elapsed_seconds": 29.543911333
+}

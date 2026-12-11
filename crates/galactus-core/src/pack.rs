@@ -376,7 +376,7 @@ pub fn pack(
     let cache_key = cache_root
         .as_ref()
         .map(|_| -> Result<String> {
-            let tokens = crate::cache::sha256_file(&input.tokens)?;
+            let tokens = crate::cache::run_fingerprint(&input.path, &input.tokens)?;
             let tokenizer =
                 crate::cache::fingerprint(&[&String::from_utf8_lossy(&tokenizer_bytes)]);
             let options = crate::cache::canonical_options(

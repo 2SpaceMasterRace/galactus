@@ -119,9 +119,19 @@ pub(crate) fn sha256_file(path: &Path) -> Result<String> {
     Ok(hex(&hasher.finalize()))
 }
 
-/// Identity of a completed run's documents, for use as a stage cache key.
+/// Identity of a completed run's documents and provenance.
 pub(crate) fn documents_fingerprint(run: &Path) -> Result<String> {
-    sha256_file(&run.join("documents.parquet"))
+    run_fingerprint(run, &run.join("documents.parquet"))
+}
+
+/// A hit publishes the original manifest, including its input path. Include
+/// that path and its manifest so equal payloads cannot substitute a chain.
+pub(crate) fn run_fingerprint(run: &Path, artifact: &Path) -> Result<String> {
+    let path = run.as_os_str().as_encoded_bytes();
+    let path_digest = hex(&Sha256::digest(path));
+    let manifest = sha256_file(&run.join("manifest.json"))?;
+    let payload = sha256_file(artifact)?;
+    Ok(fingerprint(&[&path_digest, &manifest, &payload]))
 }
 
 fn hex(digest: &[u8]) -> String {

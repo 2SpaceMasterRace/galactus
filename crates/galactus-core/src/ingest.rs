@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
-use arrow_array::builder::{BinaryBuilder, StringBuilder, UInt64Builder};
+use arrow_array::builder::{BinaryBuilder, BooleanBuilder, StringBuilder, UInt64Builder};
 use arrow_array::{Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema, SchemaRef};
 use flate2::read::MultiGzDecoder;
@@ -17,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::output::{DOCUMENTS, Event, RunOutput, finish_parquet};
-use crate::warc::{Record, WarcReader};
+use crate::warc::{Member, MemberReader, MultipleRecords, Record, WarcReader};
 
 pub(crate) const MAX_BATCH_ROWS: usize = 4_096;
 pub(crate) const MAX_DECODED_BATCH_BYTES: usize = 64 * 1024 * 1024;
@@ -96,11 +97,15 @@ pub struct IngestStats {
 /// The format comes from the file name. `.parquet` must have exactly the nine
 /// FineWeb columns, with non-null `text` and `id`; column order does not matter.
 /// `.warc.wet.gz` (Common Crawl WET) gives one row per `conversion` record:
-/// `text`, `id`, `url`, `date` and `language`. `.warc.gz` (Common Crawl WARC)
+/// `text`, `id`, `url`, `date`, `language`, and `text_exact` (whether the text
+/// equals the record block byte for byte). `.warc.gz` (Common Crawl WARC)
 /// gives one row per HTTP `response` record: the captured payload as `body`,
 /// its `content_type`, `id`, `url` and `date`. Payloads keep their content
-/// encoding; turning HTML into text is extraction, a later stage. Output preserves input row order and adds `source_row` and
-/// `doc_id` (`sha256:<input digest>:<source row>`). A prefix uses the same IDs as
+/// encoding; turning HTML into text is extraction, a later stage. Both gzip
+/// formats include `record_offset` and `record_length`, the compressed byte
+/// range of the record's gzip member when each record has its own. Output
+/// preserves row order and adds `source_row` and `doc_id`
+/// (`sha256:<input digest>:<source row>`). A prefix uses the same IDs as
 /// a full run. Each call creates a new directory; only a directory containing
 /// `manifest.json` represents a completed run. On error, partial files may
 /// remain for diagnosis. The caller must keep the source file unchanged.
@@ -123,8 +128,8 @@ pub fn ingest(
         .map(|_| {
             Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
                 "ingest",
-                "1",
-                &crate::cache::sha256_file(input)?,
+                "3",
+                &source_fingerprint(input)?,
                 &options
                     .limit
                     .map_or_else(|| "all".to_owned(), |n| n.to_string()),
@@ -189,10 +194,10 @@ pub fn ingest_shards(
         .map(|_| {
             Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
                 "ingest",
-                "1",
+                "3",
                 &inputs
                     .iter()
-                    .map(|p| crate::cache::sha256_file(p))
+                    .map(|p| source_fingerprint(p))
                     .collect::<Result<Vec<_>>>()
                     .map(|hashes| hashes.join(","))?,
                 &options
@@ -234,6 +239,13 @@ pub fn ingest_shards(
         &cache_root,
         &cache_key,
     )
+}
+
+fn source_fingerprint(path: &Path) -> Result<String> {
+    let path = std::path::absolute(path).with_context(|| format!("resolve {}", path.display()))?;
+    let path_digest = hex_digest(Sha256::new_with_prefix(path.as_os_str().as_encoded_bytes()));
+    let bytes = crate::cache::sha256_file(&path)?;
+    Ok(crate::cache::fingerprint(&[&path_digest, &bytes]))
 }
 
 fn run<'a>(
@@ -400,12 +412,14 @@ fn run<'a>(
 }
 
 #[derive(Serialize)]
-pub(crate) struct Source<'a> {
-    pub(crate) path: &'a Path,
+pub(crate) struct Source {
+    pub(crate) path: PathBuf,
     format: &'static str,
     sha256: String,
     rows: u64,
     bytes: u64,
+    #[serde(skip)]
+    seekable_records: bool,
     #[serde(skip)]
     kind: Kind,
 }
@@ -456,8 +470,8 @@ impl Kind {
     }
 }
 
-impl<'a> Source<'a> {
-    fn open(path: &'a Path) -> Result<Self> {
+impl Source {
+    fn open(path: &Path) -> Result<Self> {
         let format = format_of(path)?;
         let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
         let metadata = file
@@ -468,7 +482,7 @@ impl<'a> Source<'a> {
             "{} is not a regular file",
             path.display()
         );
-        let (kind, sha256, rows) = if format == "fineweb" {
+        let (kind, sha256, rows, seekable_records) = if format == "fineweb" {
             let sha256 = sha256(&mut file).with_context(|| format!("hash {}", path.display()))?;
             file.rewind()
                 .with_context(|| format!("rewind {}", path.display()))?;
@@ -478,7 +492,7 @@ impl<'a> Source<'a> {
                 .with_context(|| format!("negative Parquet row count in {}", path.display()))?;
             let layout = Layout::new(builder.schema())
                 .with_context(|| format!("invalid FineWeb schema in {}", path.display()))?;
-            (Kind::FineWeb(layout), sha256, rows)
+            (Kind::FineWeb(layout), sha256, rows, false)
         } else {
             let kind = if format == "wet" {
                 Kind::Wet
@@ -487,33 +501,25 @@ impl<'a> Source<'a> {
             };
             // One pass hashes the compressed bytes and counts the selected
             // records, so the row total is known before writing starts.
-            let mut hashing = Hashing {
-                inner: file,
-                hash: Sha256::new(),
-            };
-            let mut records = WarcReader::new(BufReader::with_capacity(
-                256 * 1024,
-                MultiGzDecoder::new(&mut hashing),
-            ));
-            let mut record = Record::default();
-            let mut rows = 0_u64;
-            while records
-                .next_into(&mut record)
-                .with_context(|| format!("read {}", path.display()))?
-            {
-                rows += u64::from(kind.selects(&record));
+            let (sha256, rows, seekable) = match count_warc(&mut file, &kind, true) {
+                Err(error) if error.is::<MultipleRecords>() => {
+                    file.rewind()
+                        .with_context(|| format!("rewind {}", path.display()))?;
+                    count_warc(&mut file, &kind, false)
+                }
+                result => result,
             }
-            drop(records);
-            io::copy(&mut hashing, &mut io::sink())
-                .with_context(|| format!("hash {}", path.display()))?;
-            (kind, hex_digest(hashing.hash), rows)
+            .with_context(|| format!("read {}", path.display()))?;
+            (kind, sha256, rows, seekable)
         };
         Ok(Self {
-            path,
+            path: std::path::absolute(path)
+                .with_context(|| format!("resolve {}", path.display()))?,
             format,
             sha256,
             rows,
             bytes: metadata.len(),
+            seekable_records,
             kind,
         })
     }
@@ -529,6 +535,9 @@ impl<'a> Source<'a> {
                 Field::new("language", DataType::Utf8, true),
                 Field::new("doc_id", DataType::Utf8, false),
                 Field::new("source_row", DataType::UInt64, false),
+                Field::new("record_offset", DataType::UInt64, true),
+                Field::new("record_length", DataType::UInt64, true),
+                Field::new("text_exact", DataType::Boolean, false),
             ])),
             Kind::Warc => Arc::new(Schema::new(vec![
                 Field::new("body", DataType::Binary, false),
@@ -538,6 +547,8 @@ impl<'a> Source<'a> {
                 Field::new("date", DataType::Utf8, true),
                 Field::new("doc_id", DataType::Utf8, false),
                 Field::new("source_row", DataType::UInt64, false),
+                Field::new("record_offset", DataType::UInt64, true),
+                Field::new("record_length", DataType::UInt64, true),
             ])),
         }
     }
@@ -550,7 +561,7 @@ impl<'a> Source<'a> {
         doc_prefix: &'s str,
     ) -> Result<Batches<'s>> {
         let file =
-            File::open(self.path).with_context(|| format!("open {}", self.path.display()))?;
+            File::open(&self.path).with_context(|| format!("open {}", self.path.display()))?;
         match &self.kind {
             Kind::FineWeb(layout) => {
                 let context = || format!("build Parquet reader for {}", self.path.display());
@@ -573,10 +584,8 @@ impl<'a> Source<'a> {
             }
             Kind::Wet | Kind::Warc => Ok(Box::new(WarcBatches {
                 source: self,
-                records: WarcReader::new(BufReader::with_capacity(
-                    256 * 1024,
-                    MultiGzDecoder::new(file),
-                )),
+                records: WarcInput::new(file, self.seekable_records),
+                member: None,
                 record: Record::default(),
                 schema: self.schema(),
                 batch_rows: batch_rows.get(),
@@ -594,9 +603,11 @@ type Batches<'s> = Box<dyn Iterator<Item = Result<(RecordBatch, u64)>> + 's>;
 
 /// Builds Arrow batches from the selected records of a WARC or WET file.
 struct WarcBatches<'s> {
-    source: &'s Source<'s>,
-    records: WarcReader<BufReader<MultiGzDecoder<File>>>,
+    source: &'s Source,
+    records: WarcInput<File>,
     record: Record,
+    /// Where `record` sits in the source file.
+    member: Option<Member>,
     schema: SchemaRef,
     batch_rows: usize,
     remaining: u64,
@@ -634,17 +645,21 @@ impl WarcBatches<'_> {
         let mut languages = StringBuilder::new();
         let mut doc_ids = StringBuilder::new();
         let mut source_rows = UInt64Builder::with_capacity(size);
+        let mut offsets = UInt64Builder::with_capacity(size);
+        let mut lengths = UInt64Builder::with_capacity(size);
+        let mut exact = BooleanBuilder::with_capacity(size);
         let mut bytes = 0;
         let mut doc_id = String::new();
         let mut taken = 0;
         while taken < size {
             if !std::mem::take(&mut self.pending) {
                 loop {
-                    ensure!(
-                        self.records.next_into(&mut self.record)?,
-                        "file ended before row {}; it changed after it was counted",
-                        self.row
-                    );
+                    self.member = self.records.next_into(&mut self.record)?.with_context(|| {
+                        format!(
+                            "file ended before row {}; it changed after it was counted",
+                            self.row
+                        )
+                    })?;
                     if self.source.kind.selects(&self.record) {
                         break;
                     }
@@ -664,6 +679,9 @@ impl WarcBatches<'_> {
                     self.row
                 );
                 bytes += value.len() as u64;
+                // Borrowed means the block was valid UTF-8 and is the text
+                // byte for byte, so text offsets are block offsets.
+                exact.append_value(matches!(value, Cow::Borrowed(_)));
                 text.append_value(value);
                 languages.append_option(record.language.as_deref());
             } else {
@@ -681,6 +699,8 @@ impl WarcBatches<'_> {
             write!(doc_id, "{}{}", self.doc_prefix, self.row)?;
             doc_ids.append_value(&doc_id);
             source_rows.append_value(self.row);
+            offsets.append_option(self.member.map(|m| m.offset));
+            lengths.append_option(self.member.map(|m| m.length));
             self.row += 1;
         }
         self.remaining -= taken as u64;
@@ -699,6 +719,11 @@ impl WarcBatches<'_> {
         }
         columns.push(Arc::new(doc_ids.finish()));
         columns.push(Arc::new(source_rows.finish()));
+        columns.push(Arc::new(offsets.finish()));
+        columns.push(Arc::new(lengths.finish()));
+        if wet {
+            columns.push(Arc::new(exact.finish()));
+        }
         let batch = RecordBatch::try_new(self.schema.clone(), columns)?;
         ensure!(
             batch.get_array_memory_size() <= MAX_DECODED_BATCH_BYTES,
@@ -708,13 +733,58 @@ impl WarcBatches<'_> {
     }
 }
 
+/// Reads records with locators when the gzip layout allows it.
+enum WarcInput<R: Read> {
+    Members(MemberReader<BufReader<R>>),
+    Stream(Box<WarcReader<BufReader<MultiGzDecoder<R>>>>),
+}
+
+impl<R: Read> WarcInput<R> {
+    fn new(input: R, seekable: bool) -> Self {
+        if seekable {
+            Self::Members(MemberReader::new(BufReader::with_capacity(
+                256 * 1024,
+                input,
+            )))
+        } else {
+            Self::Stream(Box::new(WarcReader::new(BufReader::with_capacity(
+                256 * 1024,
+                MultiGzDecoder::new(input),
+            ))))
+        }
+    }
+
+    /// None ends the file; Some(None) is a record without its own member.
+    fn next_into(&mut self, record: &mut Record) -> Result<Option<Option<Member>>> {
+        match self {
+            Self::Members(reader) => Ok(reader.next_into(record)?.map(Some)),
+            Self::Stream(reader) => Ok(reader.next_into(record)?.then_some(None)),
+        }
+    }
+}
+
+fn count_warc(file: &mut File, kind: &Kind, seekable: bool) -> Result<(String, u64, bool)> {
+    let mut hashing = Hashing {
+        inner: file,
+        hash: Sha256::new(),
+    };
+    let mut records = WarcInput::new(&mut hashing, seekable);
+    let mut record = Record::default();
+    let mut rows = 0;
+    while records.next_into(&mut record)?.is_some() {
+        rows += u64::from(kind.selects(&record));
+    }
+    io::copy(&mut hashing, &mut io::sink())?;
+    Ok((hex_digest(hashing.hash), rows, seekable))
+}
+
 /// Hashes every byte read through it.
-struct Hashing {
-    inner: File,
+struct Hashing<'f> {
+    inner: &'f mut File,
     hash: Sha256,
 }
 
-impl Read for Hashing {
+impl Read for Hashing<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = self.inner.read(buf)?;
         self.hash.update(&buf[..read]);
