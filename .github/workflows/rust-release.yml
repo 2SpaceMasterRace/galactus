@@ -38,9 +38,11 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           rustup show
       - name: Check the tag matches the workspace version
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "galactus-cli") | .version')
-          tag="${{ github.event.release.tag_name || github.ref_name }}"
+          tag="$TAG_NAME"
           if [[ "v$version" != "$tag" ]]; then
             echo "::error::Tag $tag does not match workspace version $version. Bump Cargo.toml first."
             exit 1
@@ -140,9 +142,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: v${{ steps.version.outputs.value }}
           TARGET: ${{ matrix.target }}
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
         shell: bash
         run: |
-          tag="${{ github.event.release.tag_name || github.ref_name }}"
+          tag="$TAG_NAME"
           if [[ "$RUNNER_OS" == Windows ]]; then
             gh release upload "$tag" "$RUNNER_TEMP/galactus-$VERSION-$TARGET.zip" "$RUNNER_TEMP/galactus-$VERSION-$TARGET.zip.sha256" --clobber
           else
@@ -172,6 +175,7 @@ jobs:
       - name: Upload the installer
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.event.release.tag_name || github.ref_name }}
         run: |
-          tag="${{ github.event.release.tag_name || github.ref_name }}"
+          tag="$TAG_NAME"
           gh release upload "$tag" install.sh --clobber
