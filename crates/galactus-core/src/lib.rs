@@ -12,6 +12,7 @@ mod ingest;
 mod line_dedup;
 mod minhash;
 mod output;
+mod pack;
 mod quality;
 mod tokenize;
 mod url_dedup;
@@ -31,6 +32,7 @@ pub use minhash::{
     MinhashCluster, MinhashOptions, MinhashPair, MinhashPhase, MinhashProgress, MinhashStats,
     minhash_dedup,
 };
+pub use pack::{PackError, PackOptions, PackPhase, PackProgress, PackStats, PackStrategy, pack};
 pub use quality::{
     QualityError, QualityOptions, QualityProgress, QualitySelection, QualityStats, RuleCounts,
     RuleSelectionError, quality_filter,

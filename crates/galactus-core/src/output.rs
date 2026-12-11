@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use arrow_schema::SchemaRef;
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
-use parquet::file::properties::WriterProperties;
+use parquet::file::properties::{WriterProperties, WriterPropertiesBuilder};
 use serde::Serialize;
 
 use crate::ingest::Source;
@@ -96,10 +96,23 @@ impl RunOutput {
     }
 
     pub(crate) fn writer(&self, name: &str, schema: SchemaRef) -> Result<ArrowWriter<File>> {
-        let properties = WriterProperties::builder()
-            .set_compression(Compression::ZSTD(ZstdLevel::default()))
-            .set_max_row_group_bytes(Some(ROW_GROUP_BYTES))
-            .build();
+        self.writer_with(name, schema, |properties| properties)
+    }
+
+    /// A writer with the run's defaults, adjusted by `configure` (for
+    /// example a per-column encoding).
+    pub(crate) fn writer_with(
+        &self,
+        name: &str,
+        schema: SchemaRef,
+        configure: impl FnOnce(WriterPropertiesBuilder) -> WriterPropertiesBuilder,
+    ) -> Result<ArrowWriter<File>> {
+        let properties = configure(
+            WriterProperties::builder()
+                .set_compression(Compression::ZSTD(ZstdLevel::default()))
+                .set_max_row_group_bytes(Some(ROW_GROUP_BYTES)),
+        )
+        .build();
         ArrowWriter::try_new(create(&self.dir, name)?, schema, Some(properties))
             .with_context(|| format!("open Parquet writer for {name}"))
     }

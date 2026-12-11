@@ -10,6 +10,7 @@ mod decon;
 mod exact;
 mod lines;
 mod minhash;
+pub mod pack;
 pub mod quality;
 
 pub use bloom::{BLOCK_BYTES, BloomError, BloomFilter};

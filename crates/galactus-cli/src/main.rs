@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::num::{NonZeroU64, NonZeroUsize};
+use std::num::{NonZeroU32, NonZeroU64, NonZeroUsize};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -16,10 +16,10 @@ use terminal::ACCENT_ANSI;
 use galactus_core::{
     Benchmark, BloomOptions, BloomProgress, DecontaminateOptions, DecontaminateProgress,
     ExactOptions, ExactProgress, IngestOptions, LinesOptions, LinesProgress, MinhashOptions,
-    MinhashPhase, MinhashProgress, QualityOptions, QualityProgress, QualitySelection, Rule,
-    TokenizeOptions, TokenizePhase, TokenizeProgress, UrlOptions, UrlProgress, bloom_dedup,
-    decontaminate, exact_dedup, ingest, ingest_shards, line_dedup, minhash_dedup, quality_filter,
-    tokenize, url_dedup,
+    MinhashPhase, MinhashProgress, PackOptions, PackPhase, PackProgress, PackStrategy,
+    QualityOptions, QualityProgress, QualitySelection, Rule, TokenizeOptions, TokenizePhase,
+    TokenizeProgress, UrlOptions, UrlProgress, bloom_dedup, decontaminate, exact_dedup, ingest,
+    ingest_shards, line_dedup, minhash_dedup, pack, quality_filter, tokenize, url_dedup,
 };
 
 mod terminal;
@@ -145,6 +145,46 @@ enum Command {
         #[arg(long)]
         no_cache: bool,
     },
+    /// Pack encoded documents into fixed-length training sequences.
+    #[command(
+        after_help = "A document longer than seq-len is cut from its start into seq-len chunks, each a sequence of its own; the remainder packs like any document. best-fit reads in input order, puts each document in the fullest open sequence it fits, and when K are open emits the fullest one. bfd and ffd sort all documents first and hold every token in memory (Ding et al. 2024). chunk concatenates and cuts every seq-len tokens.\n\nExamples:\n  galactus pack runs/run-abc runs/\n  galactus pack runs/run-abc runs/ --seq-len 8192 --open-sequences 64"
+    )]
+    Pack {
+        /// A completed `galactus tokenize` run (tokenizer.json, tokens.parquet).
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Tokens per sequence.
+        #[arg(long, value_name = "TOKENS", default_value_t = PackOptions::default().seq_len)]
+        seq_len: NonZeroU32,
+        /// Most partly filled sequences held at once; about K × seq-len × 4 bytes.
+        #[arg(long, value_name = "K", default_value_t = PackOptions::default().open_sequences)]
+        open_sequences: NonZeroUsize,
+        /// Packer.
+        #[arg(long, value_enum, default_value = "best-fit")]
+        strategy: StrategyArg,
+        /// Appended to every document, inside its span.
+        #[arg(long, value_name = "TOKEN", default_value_t = PackOptions::default().eos)]
+        eos: String,
+        /// Fills the tail of a sequence; never inside cu_seqlens.
+        #[arg(long, value_name = "TOKEN", default_value_t = PackOptions::default().pad)]
+        pad: String,
+        /// Seeds the shuffle of finished sequences.
+        #[arg(long, default_value_t = PackOptions::default().seed)]
+        seed: u64,
+        /// Memory for shuffle buckets before they spill to disk.
+        #[arg(long, value_name = "MIB", default_value_t = PackOptions::default().memory_bytes.get() >> 20)]
+        memory_mib: u64,
+        /// Worker threads [default: all cores]. Output does not depend on it.
+        #[arg(long)]
+        threads: Option<NonZeroUsize>,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = PackOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
+    },
     /// Inspect the local result cache.
     Cache {
         #[command(subcommand)]
@@ -206,6 +246,29 @@ impl From<BenchmarkArg> for Benchmark {
             BenchmarkArg::Mmlu => Self::Mmlu,
             BenchmarkArg::Gsm8k => Self::Gsm8k,
             BenchmarkArg::Hellaswag => Self::Hellaswag,
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum StrategyArg {
+    /// Online best fit in input order with at most K open sequences.
+    BestFit,
+    /// Best-Fit-Decreasing over every document (holds every token).
+    Bfd,
+    /// First-Fit-Decreasing over every document (holds every token).
+    Ffd,
+    /// Concatenate and cut every seq-len tokens.
+    Chunk,
+}
+
+impl From<StrategyArg> for PackStrategy {
+    fn from(arg: StrategyArg) -> Self {
+        match arg {
+            StrategyArg::BestFit => Self::BestFit,
+            StrategyArg::Bfd => Self::Bfd,
+            StrategyArg::Ffd => Self::Ffd,
+            StrategyArg::Chunk => Self::Chunk,
         }
     }
 }
@@ -432,6 +495,52 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             bar.finish_and_clear();
             let (output, stats) = result?;
             terminal::tokenize(&output, &stats).context("write tokenize summary")
+        }
+        Command::Pack {
+            input,
+            destination,
+            seq_len,
+            open_sequences,
+            strategy,
+            eos,
+            pad,
+            seed,
+            memory_mib,
+            threads,
+            batch_rows,
+            no_cache,
+        } => {
+            let memory_bytes = memory_mib
+                .checked_mul(1 << 20)
+                .and_then(NonZeroU64::new)
+                .context("--memory-mib must be at least 1")?;
+            terminal::apply_no_cache(no_cache);
+            let bar = terminal::progress("Packing");
+            let result = pack(
+                &input,
+                &destination,
+                PackOptions {
+                    seq_len,
+                    open_sequences,
+                    strategy: strategy.into(),
+                    eos,
+                    pad,
+                    seed,
+                    memory_bytes,
+                    threads,
+                    batch_rows,
+                },
+                |progress: PackProgress| {
+                    bar.set_message(match progress.phase {
+                        PackPhase::Pack => "Packing",
+                        PackPhase::Write => "Writing",
+                    });
+                    terminal::advance(&bar, progress.total, progress.done);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::pack(&output, &stats).context("write pack summary")
         }
         Command::Filter {
             input,
