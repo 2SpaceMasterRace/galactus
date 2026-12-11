@@ -65,6 +65,7 @@ pub(crate) fn ingest(path: &Path, stats: &IngestStats) -> io::Result<()> {
         ],
         path,
         "documents.parquet",
+        stats.cached.then_some(stats.ingest_seconds),
     )
 }
 
@@ -90,6 +91,7 @@ pub(crate) fn exact(path: &Path, stats: &ExactStats) -> io::Result<()> {
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -114,6 +116,7 @@ pub(crate) fn quality(path: &Path, stats: &QualityStats) -> io::Result<()> {
         path,
         "documents.parquet  decisions.parquet  stats.json",
         layout,
+        stats.cached.then_some(stats.elapsed_seconds),
     )?;
     writeln!(out)?;
     render_funnel(&mut out, layout, &stats.funnel)
@@ -220,6 +223,7 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         &metrics,
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -242,6 +246,7 @@ pub(crate) fn url(path: &Path, stats: &UrlStats) -> io::Result<()> {
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -265,6 +270,7 @@ pub(crate) fn lines(path: &Path, stats: &LinesStats) -> io::Result<()> {
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -309,6 +315,7 @@ pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
         &metrics,
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -336,7 +343,13 @@ pub(crate) fn error(error: &anyhow::Error) {
     eprintln!("{label} {}", escape_controls(&format!("{error:#}")));
 }
 
-fn summary(title: &str, metrics: &[Metric], path: &Path, files: &str) -> io::Result<()> {
+fn summary(
+    title: &str,
+    metrics: &[Metric],
+    path: &Path,
+    files: &str,
+    cached_elapsed: Option<f64>,
+) -> io::Result<()> {
     render_summary(
         &mut io::stdout().lock(),
         title,
@@ -344,6 +357,7 @@ fn summary(title: &str, metrics: &[Metric], path: &Path, files: &str) -> io::Res
         path,
         files,
         Layout::stdout(),
+        cached_elapsed,
     )
 }
 
@@ -362,8 +376,16 @@ fn render_summary(
     path: &Path,
     files: &str,
     layout: Layout,
+    cached_elapsed: Option<f64>,
 ) -> io::Result<()> {
     writeln!(out, "{}", layout.label(title))?;
+    if let Some(elapsed) = cached_elapsed {
+        writeln!(
+            out,
+            "{}",
+            layout.label(&format!("Cached ({})", format_elapsed(elapsed)))
+        )?;
+    }
     let rows: Vec<_> = metrics
         .iter()
         .map(|metric| {
@@ -573,6 +595,14 @@ fn group_digits(digits: &str) -> String {
     grouped
 }
 
+fn format_elapsed(seconds: f64) -> String {
+    if seconds < 1.0 {
+        format!("{:.2}ms", seconds * 1000.0)
+    } else {
+        format!("{seconds:.2}s")
+    }
+}
+
 fn rate(rows: u64, seconds: f64) -> String {
     let per_second = if seconds > 0.0 {
         rows as f64 / seconds
@@ -623,6 +653,7 @@ mod tests {
                 Path::new("runs/example"),
                 "documents.parquet",
                 Layout { width, use_color },
+                None,
             )?;
             Ok(String::from_utf8(bytes).unwrap())
         };
@@ -642,6 +673,24 @@ mod tests {
             "Exact dedup\nRead: 281,664\nKept: 281,657\nRun: runs/example\nFiles: documents.parquet\n"
         );
         assert_eq!(draw(Some(18), false)?, table);
+        let mut bytes = Vec::new();
+        render_summary(
+            &mut bytes,
+            "Exact dedup",
+            &metrics,
+            Path::new("runs/example"),
+            "documents.parquet",
+            Layout {
+                width: Some(80),
+                use_color: false,
+            },
+            Some(0.0342),
+        )?;
+        let cached = String::from_utf8(bytes).unwrap();
+        assert!(
+            cached.starts_with("Exact dedup\nCached (34.20ms)\n"),
+            "{cached}"
+        );
         Ok(())
     }
 
