@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Galactus</title>
+    <!-- Inline icon: no extra request, and no 404 for /favicon.ico. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231f5fbf'/%3E%3Cpath d='M4 4h8v2H6v4h4V9H8V7h4v5H4z' fill='%23faf7f0'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <noscript>Galactus needs JavaScript to show live runs.</noscript>
+    <!-- Shown until the app mounts (it waits up to 300 ms for fonts), so the
+         page is never blank and the status line is there from the first frame. -->
+    <div id="root">
+      <header
+        style="
+          display: flex;
+          padding: 0.5rem 1rem;
+          font:
+            12px system-ui,
+            sans-serif;
+        "
+      >
+        <p role="status" aria-live="polite" style="margin-left: auto">Starting galactus…</p>
+      </header>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

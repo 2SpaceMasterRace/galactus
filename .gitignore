@@ -35,3 +35,16 @@ __pycache__/
 # TypeScript
 /web/node_modules/
 /web/dist/
+/web/test-results/
+/web/playwright-report/
+
+# Agent skills from repositories without a licence: fetched locally by
+# `pnpm skills:fetch`, never committed (see web/.agents/skills.json).
+/web/.agents/skills/frontend-design/
+/web/.agents/skills/feedback-loop/
+/web/.agents/skills/librarian/
+/web/.agents/skills/index-knowledge/
+/web/.agents/skills/spec-planner/
+/web/.agents/skills/vcs-detect/
+/web/.agents/skills/build-skill/
+/web/.agents/skills/ci/

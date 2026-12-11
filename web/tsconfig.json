@@ -4,7 +4,7 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -16,8 +16,30 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"],
-    "noEmit": true
+    "types": ["node", "vite-plus/client"],
+    "noEmit": true,
+    "plugins": [
+      // Effect language service: run by `pnpm typecheck` (effect-tsgo tsc).
+      // Suggestions and warnings fail the check, like every other lint here.
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": true,
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        "ignoreEffectWarningsInTscExitCode": false,
+        "ignoreEffectErrorsInTscExitCode": false,
+        // Atom and @effect/atom-solid are marked unstable upstream; the frontend
+        // doc chooses them on purpose, and the versions are pinned exactly.
+        "diagnosticSeverity": { "unstableApiUsage": "off" }
+      }
+    ]
   },
-  "include": ["src", "tests/unit", "tools", "vite.config.ts"]
+  "include": [
+    "src",
+    "tests/unit",
+    "tests/e2e",
+    "tests/bombadil",
+    "tools",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
 }

@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://galactus.dev/schemas/events.schema.json",
+  "title": "Event",
+  "description": "DRAFT. One line of events.jsonl and one SSE message from `galactus serve`. Written by the web team as a stand-in until the Python PRD publishes the backend contract; the backend owns this file once it exists.",
+  "$defs": {
+    "Seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Position in the event stream of galactus serve. Starts at 1, increases by one per event across all runs, never reused.",
+      "x-galactus-brand": "Seq"
+    },
+    "RunId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable run identifier, for example r-014.",
+      "x-galactus-brand": "RunId"
+    },
+    "ArtifactId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Content-addressed artifact identifier, for example dedup.71c2.",
+      "x-galactus-brand": "ArtifactId"
+    },
+    "Instant": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Milliseconds since the Unix epoch.",
+      "x-galactus-brand": "Instant"
+    },
+    "Count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A number of documents.",
+      "x-galactus-brand": "Count"
+    },
+    "Bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "x-galactus-brand": "Bytes"
+    },
+    "Millis": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A duration in milliseconds.",
+      "x-galactus-brand": "Millis"
+    },
+    "Stage": {
+      "enum": ["extract", "dedup", "filters", "decontam", "mix", "tokenize", "pack"],
+      "description": "Pipeline stages in execution order."
+    },
+    "ConfigValue": {
+      "oneOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }],
+      "description": "One recipe setting. Strings, finite numbers and booleans only; nested recipe sections are flattened into dotted keys."
+    },
+    "ConfigEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "value"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "value": { "$ref": "#/$defs/ConfigValue" }
+      },
+      "description": "One flattened recipe setting, for example dedup.threshold = 0.8."
+    },
+    "RunStarted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "run_id", "at", "name", "stages", "config"],
+      "properties": {
+        "type": { "const": "run_started" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" },
+        "name": { "type": "string", "minLength": 1 },
+        "stages": { "type": "array", "items": { "$ref": "#/$defs/Stage" } },
+        "config": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConfigEntry" },
+          "description": "The run's recipe, flattened, sorted by key, each key once."
+        }
+      }
+    },
+    "StageProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Cumulative counts for one stage so far; the latest event for a stage replaces earlier ones.",
+      "required": ["type", "seq", "run_id", "at", "stage", "docs_in", "docs_out", "elapsed_ms"],
+      "properties": {
+        "type": { "const": "stage_progress" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" },
+        "stage": { "$ref": "#/$defs/Stage" },
+        "docs_in": { "$ref": "#/$defs/Count" },
+        "docs_out": { "$ref": "#/$defs/Count" },
+        "elapsed_ms": { "$ref": "#/$defs/Millis" }
+      }
+    },
+    "StageFinished": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "run_id", "at", "stage", "docs_in", "docs_out", "elapsed_ms", "artifact_id"],
+      "properties": {
+        "type": { "const": "stage_finished" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" },
+        "stage": { "$ref": "#/$defs/Stage" },
+        "docs_in": { "$ref": "#/$defs/Count" },
+        "docs_out": { "$ref": "#/$defs/Count" },
+        "elapsed_ms": { "$ref": "#/$defs/Millis" },
+        "artifact_id": { "$ref": "#/$defs/ArtifactId" }
+      }
+    },
+    "SystemSample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "run_id", "at", "cpu_percent", "rss_bytes"],
+      "properties": {
+        "type": { "const": "system_sample" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" },
+        "cpu_percent": { "type": "number", "minimum": 0 },
+        "rss_bytes": { "$ref": "#/$defs/Bytes" }
+      }
+    },
+    "RunFinished": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "run_id", "at"],
+      "properties": {
+        "type": { "const": "run_finished" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" }
+      }
+    },
+    "RunFailed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "seq", "run_id", "at", "message"],
+      "properties": {
+        "type": { "const": "run_failed" },
+        "seq": { "$ref": "#/$defs/Seq" },
+        "run_id": { "$ref": "#/$defs/RunId" },
+        "at": { "$ref": "#/$defs/Instant" },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/RunStarted" },
+    { "$ref": "#/$defs/StageProgress" },
+    { "$ref": "#/$defs/StageFinished" },
+    { "$ref": "#/$defs/SystemSample" },
+    { "$ref": "#/$defs/RunFinished" },
+    { "$ref": "#/$defs/RunFailed" }
+  ]
+}

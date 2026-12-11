@@ -1,0 +1,185 @@
+{
+  "$comment": "Agent skills from section 7 of the frontend doc, each pinned to a commit. `vendored: true` skills are MIT-licensed and committed under .agents/skills/; the rest come from repositories without a licence, so `pnpm skills:fetch` downloads them locally (gitignored) instead of copying them into this repo. `pnpm skills:check` fails when a committed skill differs from its recorded hash. Update with `pnpm skills:fetch --update`.",
+  "skills": [
+    {
+      "name": "install-anti-slop",
+      "repo": "dmmulroy/anti-slop",
+      "commit": "63dbb09f73438e550a6991dc6d778f979ffbf183",
+      "path": "skills/install-anti-slop",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "f6a23df3254f9c0ae86788839efe5b1423d234bc090c3c1fe29d62c113f2ad28"
+    },
+    {
+      "name": "adopt-better-result",
+      "repo": "dmmulroy/better-result",
+      "commit": "4a654fa6dacb8bf75a6283772bba0c81afcfa64a",
+      "path": "skills/adopt-better-result",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "110ed6d28dec5c7e1715cfb82e6e9e5e01bfad15e76731d45f211d28fb1a6f5e"
+    },
+    {
+      "name": "emil-design-eng",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/emil-design-eng",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "613468d5ed1b6365c012bcae1534e4cb92a0ab5437d4e30d215ad0b9ded2ea25"
+    },
+    {
+      "name": "animate",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/animate",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "54c993a717353e65dbbf3cf37a2896a714d55b4a96c6713cc6f643e3bb003d63"
+    },
+    {
+      "name": "review-animations",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/review-animations",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "37ef05c6cc3ef65fad99b2436850f1dc6dd5442107b6985f801e8151dfe3e7d5"
+    },
+    {
+      "name": "remove-animations",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/remove-animations",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "389d811bced1024ee5364876d05f3e28dc7c66841177a457ff7726d64b26c1a8"
+    },
+    {
+      "name": "find-animation-opportunities",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/find-animation-opportunities",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "3ddcddc412d7a88892f743c6cd5dc5b4c2511586c8cdc83f31df902ccffd6b77"
+    },
+    {
+      "name": "choreograph",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/choreograph",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "ae4ca2a34c609925802221239e2d8635383c038c2b74db89fea61028cfd67dd5"
+    },
+    {
+      "name": "animation-performance",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/animation-performance",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "0f1ed13b71a2db9875000b44c4b696c7ac50e043f66d36a9f6ef4f4efc98001d"
+    },
+    {
+      "name": "break-ui",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/break-ui",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "e7f073cf5bbbac0262a333c7e0c96eeabb5caf0521090bd25980fe442759f1c8"
+    },
+    {
+      "name": "prototype",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/prototype",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "429f9789dafa0b7f4be3f1853e7f71855480214594c7052b16431770e9c319ff"
+    },
+    {
+      "name": "learn-taste",
+      "repo": "emilkowalski/skills",
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "path": "skills/learn-taste",
+      "license": "MIT",
+      "vendored": true,
+      "sha256": "bb62ba3c7784249951b0e92d664feae9e48de4aaf669301cd02915877644e088"
+    },
+    {
+      "name": "frontend-design",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "f597b1938038890016879f911c629e18dea7a156",
+      "path": "home/.config/opencode/skill/frontend-design",
+      "license": "none",
+      "vendored": false,
+      "sha256": "319797c4048956aedce8da22678e62d4fe511ae432c228da020dee6766364338"
+    },
+    {
+      "name": "feedback-loop",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "9c507d8f64a55be5d96d12e8bba06688ac808f6b",
+      "path": "home/.config/opencode/skill/feedback-loop",
+      "license": "none",
+      "vendored": false,
+      "sha256": "9a10cd27a82a5cf3ffeab33d8f7834f965448f2ceec7e8e856e277579ec75bfc"
+    },
+    {
+      "name": "librarian",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "90f08a59588983ab844cd3e2280a3e5457d72b7d",
+      "path": "home/.config/opencode/skill/librarian",
+      "license": "none",
+      "vendored": false,
+      "sha256": "19e8968f1908d216ff3963b36f772e802d42f6b30ed3ce58d9cdcd226a4496f4"
+    },
+    {
+      "name": "index-knowledge",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "90f08a59588983ab844cd3e2280a3e5457d72b7d",
+      "path": "home/.config/opencode/skill/index-knowledge",
+      "license": "none",
+      "vendored": false,
+      "sha256": "c39655530106f5a39f621c57c76570eeb56c553e7581f62a2940a5e7e7864b4a"
+    },
+    {
+      "name": "spec-planner",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "e18e1a750e98756d152a484c9561724ff10a7aea",
+      "path": "home/.pi/agent/skills/spec-planner",
+      "license": "none",
+      "vendored": false,
+      "sha256": "9bf3d6aec7ef7521763fe1ce9dcd5fd582bf994640d9435d9bcb231b7bca1688"
+    },
+    {
+      "name": "vcs-detect",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "e18e1a750e98756d152a484c9561724ff10a7aea",
+      "path": "home/.pi/agent/skills/vcs-detect",
+      "license": "none",
+      "vendored": false,
+      "sha256": "dd6977761aeddcddcccb43c07030f500b6ed9b750476c1309b841de9cd757f79"
+    },
+    {
+      "name": "build-skill",
+      "repo": "dmmulroy/.dotfiles",
+      "commit": "e18e1a750e98756d152a484c9561724ff10a7aea",
+      "path": "home/.pi/agent/skills/build-skill",
+      "license": "none",
+      "vendored": false,
+      "sha256": "6f1bdc5df9b1da88c32c3c43ec4a070ba8a90acaba96c5e4ecc4fb9684bfa7e4"
+    },
+    {
+      "name": "ci",
+      "repo": "davesnx/dotfiles",
+      "commit": "26d70270c4f485326b3f47a3ffc306664429f630",
+      "path": "agents/skills/ship/ci",
+      "license": "none",
+      "vendored": false,
+      "sha256": "b1e4771bcb7b46e245a591564baa7d8b6f4f3b659e07616e93ccf87842c0753f"
+    }
+  ]
+}

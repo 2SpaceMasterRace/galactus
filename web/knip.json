@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.tsx", "tests/bombadil/specification.ts"],
+  "project": ["src/**/*.{ts,tsx}", "tools/**/*.ts", "tests/**/*.ts"],
+  "ignore": ["src/schema/generated/**"],
+  "ignoreDependencies": [
+    "@fontsource-variable/.+",
+    "@fontsource/.+",
+    "tailwindcss",
+    "@effect/language-service"
+  ]
+}

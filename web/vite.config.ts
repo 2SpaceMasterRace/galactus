@@ -1,12 +1,22 @@
+import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  plugins: [solid(), tailwindcss()],
   fmt: {
-    ignorePatterns: ["pnpm-lock.yaml"],
+    // Generated from ../schemas by tools/gen-schemas.ts; checked by gen:schemas:check instead.
+    // Agent skills are upstream copies pinned by hash (tools/skills.ts); formatting would break the pin.
+    ignorePatterns: [
+      "pnpm-lock.yaml",
+      "src/schema/generated/**",
+      "tests/fixtures/**",
+      ".agents/skills/**",
+    ],
   },
   lint: {
     jsPlugins: ["./tools/oxlint/plugin.ts"],
-    ignorePatterns: ["tools/oxlint/anti-slop/**"],
+    ignorePatterns: ["tools/oxlint/anti-slop/**", "src/schema/generated/**", ".agents/skills/**"],
     options: {
       typeAware: false,
       typeCheck: false,
