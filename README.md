@@ -107,6 +107,18 @@ Planned [benchmark](#benchmarks) result formats (placeholders):
 
 ## Install
 
+Install the native `galactus` binary from the latest release:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://github.com/2SpaceMasterRace/galactus/releases/latest/download/install.sh | sh
+```
+
+Or install it from crates.io (requires a Rust toolchain):
+
+```bash
+cargo install galactus-cli
+```
+
 The Python distribution is `galactus-py`, imported as `galactus`. Installing from Git or a source checkout requires Python 3.15 and a Rust toolchain. Use the [uv](https://docs.astral.sh/uv/) version pinned in [`pyproject.toml`](pyproject.toml); uv builds the Rust extension through Maturin.
 
 Add Galactus from Git to a uv project:

@@ -5,7 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
+readme.workspace = true
+documentation = "https://docs.rs/galactus-cli"
 
 [[bin]]
 name = "galactus"
@@ -15,7 +16,7 @@ path = "src/main.rs"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 console = "0.16.8"
-galactus-core = { path = "../galactus-core" }
+galactus-core = { path = "../galactus-core", version = "0.1.0" }
 indicatif = "0.18.6"
 
 [dev-dependencies]
