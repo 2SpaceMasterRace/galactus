@@ -14,7 +14,12 @@ import numpy as np
 import pyarrow.parquet as pq
 from sortedcontainers import SortedList
 
-n = pq.read_table(sys.argv[1], columns=["n_tokens"]).column(0).to_numpy().astype(np.int64)
+n = (
+    pq.read_table(sys.argv[1], columns=["n_tokens"])
+    .column(0)
+    .to_numpy()
+    .astype(np.int64)
+)
 items_all = n + 1  # EOS after every document
 T = int(items_all.sum())
 Ls = [int(x) for x in sys.argv[2].split(",")]
@@ -22,28 +27,30 @@ Ks = [int(x) for x in sys.argv[3].split(",")]
 
 
 def report(L, algo, K, seqs, split_docs, lost, secs):
+    """Print one JSON result row."""
     lb = math.ceil(T / L)
     print(
         json.dumps(
-            dict(
-                L=L,
-                algo=algo,
-                K=K,
-                sequences=seqs,
-                padding_pct=round(100 * (seqs * L - T) / (seqs * L), 4),
-                split_docs=split_docs,
-                lost_context_tokens=lost,
-                lost_context_pct=round(100 * lost / T, 3),
-                gap=seqs - lb,
-                gap_pct=round(100 * (seqs - lb) / lb, 4),
-                sim_seconds=round(secs, 2),
-            )
+            {
+                "L": L,
+                "algo": algo,
+                "K": K,
+                "sequences": seqs,
+                "padding_pct": round(100 * (seqs * L - T) / (seqs * L), 4),
+                "split_docs": split_docs,
+                "lost_context_tokens": lost,
+                "lost_context_pct": round(100 * lost / T, 3),
+                "gap": seqs - lb,
+                "gap_pct": round(100 * (seqs - lb) / lb, 4),
+                "sim_seconds": round(secs, 2),
+            }
         ),
         flush=True,
     )
 
 
 def ding_split(L):
+    """Full L-pieces, remainders, split documents and lost-context tokens."""
     full = items_all // L
     rem = items_all % L
     long = items_all > L
@@ -54,6 +61,7 @@ def ding_split(L):
 
 
 def concat_chunk(L):
+    """Sequences, split documents and lost-context tokens for concatenation."""
     ends = np.cumsum(items_all)
     starts = ends - items_all
     first_boundary = (starts // L + 1) * L
@@ -72,6 +80,7 @@ class MaxTree:
         self.t = [0] * (2 * self.n)
 
     def set(self, i, v):
+        """Set bin `i` to room `v`."""
         i += self.n
         t = self.t
         t[i] = v
@@ -81,6 +90,7 @@ class MaxTree:
             i //= 2
 
     def leftmost(self, s):
+        """Leftmost bin with room >= `s`, or -1."""
         t = self.t
         if t[1] < s:
             return -1
@@ -91,6 +101,7 @@ class MaxTree:
 
 
 def ffd(L, rem):
+    """First-Fit-Decreasing bin count for remainders `rem`."""
     order = np.sort(rem)[::-1].tolist()
     tree = MaxTree(len(order))
     bins = 0
@@ -106,6 +117,7 @@ def ffd(L, rem):
 
 
 def bfd(L, rem):
+    """Best-Fit-Decreasing bin count for remainders `rem`."""
     order = np.sort(rem)[::-1].tolist()
     # Bins by remaining capacity; a fresh bin is opened only when nothing fits.
     open_bins = SortedList()  # (remaining, bin_id)
@@ -135,7 +147,9 @@ def online(L, rem_in_order, K):
             r = r0 - s
         else:
             if len(open_bins) == K:
-                open_bins.pop(0)  # fullest open bin (least remaining, lowest id) is emitted
+                open_bins.pop(
+                    0
+                )  # fullest open bin (least remaining, lowest id) is emitted
             r = L - s
             bid = bins
             bins += 1
@@ -151,13 +165,25 @@ for L in Ls:
 
     full, rem, split_docs, lost = ding_split(L)
     t = time.perf_counter()
-    report(L, "bfd", None, full + bfd(L, rem), split_docs, lost, time.perf_counter() - t)
+    report(
+        L, "bfd", None, full + bfd(L, rem), split_docs, lost, time.perf_counter() - t
+    )
     t = time.perf_counter()
-    report(L, "ffd", None, full + ffd(L, rem), split_docs, lost, time.perf_counter() - t)
+    report(
+        L, "ffd", None, full + ffd(L, rem), split_docs, lost, time.perf_counter() - t
+    )
 
     # Remainders in input order for the online packer.
     r_all = items_all % L
     in_order = r_all[r_all > 0].tolist()
     for K in Ks:
         t = time.perf_counter()
-        report(L, "online_bf", K, full + online(L, in_order, K), split_docs, lost, time.perf_counter() - t)
+        report(
+            L,
+            "online_bf",
+            K,
+            full + online(L, in_order, K),
+            split_docs,
+            lost,
+            time.perf_counter() - t,
+        )

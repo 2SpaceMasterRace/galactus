@@ -23,7 +23,9 @@ for g in range(f.metadata.num_row_groups):
     enc = tok.encode_batch_fast(texts, add_special_tokens=False)
     ids.extend(t.column("doc_id").to_pylist())
     lens.extend(len(e.ids) for e in enc)
-    print(f"group {g + 1}/{f.metadata.num_row_groups} docs {len(lens):,}", file=sys.stderr)
+    print(
+        f"group {g + 1}/{f.metadata.num_row_groups} docs {len(lens):,}", file=sys.stderr
+    )
 dt = time.perf_counter() - t0
 pq.write_table(
     pa.table(
@@ -36,4 +38,6 @@ pq.write_table(
     out,
 )
 total = sum(lens)
-print(f"docs {len(lens):,} tokens {total:,} bytes {nbytes:,} bytes/token {nbytes / total:.3f} seconds {dt:.1f}")
+print(
+    f"docs {len(lens):,} tokens {total:,} bytes {nbytes:,} bytes/token {nbytes / total:.3f} seconds {dt:.1f}"
+)

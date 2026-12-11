@@ -30,6 +30,7 @@ lengths = pq.read_table(lengths_path, columns=["n_tokens"]).column(0).to_pylist(
 
 
 def tokens_run(path: Path, lens):
+    """Write a tokenize run whose documents have exactly `lens` tokens."""
     path.mkdir(parents=True)
     offsets = [0]
     for n in lens:
@@ -43,13 +44,19 @@ def tokens_run(path: Path, lens):
     shutil.copy(tokenizer, path / "tokenizer.json")
     (path / "manifest.json").write_text(
         json.dumps(
-            dict(schema_version=1, operation="tokenize", tokenizer="tokenizer.json",
-                 tokens="tokens.parquet", rows=len(lens))
+            {
+                "schema_version": 1,
+                "operation": "tokenize",
+                "tokenizer": "tokenizer.json",
+                "tokens": "tokens.parquet",
+                "rows": len(lens),
+            }
         )
     )
 
 
 def galactus(run: Path, strategy: str) -> int:
+    """Pack `run` with `strategy` and return the sequence count."""
     out = run.parent / f"{run.name}-{strategy}"
     subprocess.run(
         [binary, "pack", str(run), str(out), "--no-cache", "--strategy", strategy],
@@ -70,7 +77,9 @@ def optimum(lens, upper: int):
             items.append(total % L)
     bins = upper - full
     model = cp_model.CpModel()
-    x = [[model.NewBoolVar(f"x{i}_{b}") for b in range(bins)] for i in range(len(items))]
+    x = [
+        [model.NewBoolVar(f"x{i}_{b}") for b in range(bins)] for i in range(len(items))
+    ]
     y = [model.NewBoolVar(f"y{b}") for b in range(bins)]
     for i in range(len(items)):
         model.AddExactlyOne(x[i])
@@ -95,9 +104,20 @@ for s in range(samples):
     lens = random.Random(s).sample(lengths, docs)
     run = work / f"sample-{s:02d}"
     tokens_run(run, lens)
-    got = {strategy: galactus(run, strategy) for strategy in ("best-fit", "bfd", "ffd", "chunk")}
+    got = {
+        strategy: galactus(run, strategy)
+        for strategy in ("best-fit", "bfd", "ffd", "chunk")
+    }
     opt, lower, status = optimum(lens, max(got["best-fit"], got["bfd"]))
-    row = dict(sample=s, docs=docs, tokens=sum(lens) + docs, lower=lower, optimum=opt, status=status, **got)
+    row = dict(
+        sample=s,
+        docs=docs,
+        tokens=sum(lens) + docs,
+        lower=lower,
+        optimum=opt,
+        status=status,
+        **got,
+    )
     rows.append(row)
     print(json.dumps(row), flush=True)
 (work / "cpsat.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))

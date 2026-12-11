@@ -32,4 +32,6 @@ for q in (1, 10, 25, 50, 75, 90, 99, 99.9):
 print("max", int(n.max()), "mean", round(float(n.mean()), 1))
 for L in (2048, 4096, 8192):
     long = n + 1 > L
-    print(f"L={L}: docs > L-1 {int(long.sum())} ({long.mean():.2%}), tokens in them {(n[long] + 1).sum() / (n + 1).sum():.2%}")
+    print(
+        f"L={L}: docs > L-1 {int(long.sum())} ({long.mean():.2%}), tokens in them {(n[long] + 1).sum() / (n + 1).sum():.2%}"
+    )
