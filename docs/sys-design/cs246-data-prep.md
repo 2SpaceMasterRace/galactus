@@ -113,5 +113,8 @@ empirically); n-gram plus LCS ≥ 13 tokens and ≥ 60% coverage (Qwen 2/2.5).
 - The R3 plan in [`system-design.md`](../system-design.md) checks exact Jaccard
   before union and keeps the first member; FineWeb trusts the bands and keeps a
   random member.
+- R5 decontaminates by 13-gram overlap (GPT-3's n) of question + answer
+  records, keeping digits as written, and drops a document on any hit; it does
+  not cut a window around the match.
 - Text extraction from WARC (R9) comes last; earlier milestones use FineWeb
   (already extracted with trafilatura) or WET.
