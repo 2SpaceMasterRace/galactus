@@ -2,7 +2,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
 use console::{Color, Style, Term};
-use galactus_core::{BloomScope, BloomStats, ExactStats, IngestStats};
+use galactus_core::{BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, UrlStats};
 use indicatif::{ProgressBar, ProgressStyle};
 
 struct Metric {
@@ -43,7 +43,7 @@ pub(crate) fn ingest(path: &Path, stats: &IngestStats) -> io::Result<()> {
         "Ingest",
         &[
             Metric::new("Read", count(stats.rows_written)),
-            Metric::new("Text", size(stats.text_bytes)),
+            Metric::new("Content", size(stats.text_bytes)),
             Metric::new("Parquet", size(stats.output_bytes)),
             Metric::new("Setup", format!("{:.2} s", stats.checksum_seconds)),
             Metric::new("Elapsed", format!("{:.2} s", stats.ingest_seconds)),
@@ -82,10 +82,6 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
         Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
     ];
-    if stats.scope == BloomScope::Paragraph {
-        metrics.push(Metric::new("Edited", count(rows.rows_edited)).color(Color::Yellow));
-        metrics.push(Metric::new("Paragraphs cut", count(rows.keys_repeated)).color(Color::Yellow));
-    }
     metrics.extend([
         Metric::new("Filter", size(stats.filter_bytes as u64)),
         Metric::new("Bits/key", format!("{:.1}", stats.bits_per_key)),
@@ -106,11 +102,96 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
     ]);
     summary(
-        &format!("Bloom dedup ({})", stats.scope),
+        "Bloom dedup",
         &metrics,
         path,
         "documents.parquet  decisions.parquet",
     )
+}
+
+pub(crate) fn url(path: &Path, stats: &UrlStats) -> io::Result<()> {
+    let rows = stats.rows;
+    summary(
+        "URL dedup",
+        &[
+            Metric::new("Read", count(rows.rows_read)),
+            Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+            Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new("URLs", count(stats.distinct_urls)),
+            Metric::new("No URL", count(stats.rows_without_url)),
+            Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+            Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+        ],
+        path,
+        "documents.parquet  decisions.parquet",
+    )
+}
+
+pub(crate) fn lines(path: &Path, stats: &LinesStats) -> io::Result<()> {
+    let rows = stats.rows;
+    summary(
+        "Line dedup",
+        &[
+            Metric::new("Read", count(rows.rows_read)),
+            Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+            Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new("Edited", count(rows.rows_edited)).color(Color::Yellow),
+            Metric::new("Lines", count(rows.lines_read)),
+            Metric::new("Lines removed", count(rows.lines_removed)).color(Color::Yellow),
+            Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+            Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+        ],
+        path,
+        "documents.parquet  decisions.parquet",
+    )
+}
+
+pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
+    let rows = stats.rows;
+    let mut metrics = vec![
+        Metric::new("Read", count(rows.rows_total)),
+        Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+        Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+        Metric::new("Clusters", count(stats.clusters)),
+        Metric::new("Candidates", count(stats.candidate_documents)),
+        Metric::new("Pairs compared", count(stats.pairs_compared)),
+        Metric::new("No shingles", count(stats.documents_without_shingles)),
+        Metric::new("Largest bucket", count(stats.largest_bucket)),
+    ];
+    if stats.spill_runs > 0 {
+        metrics.push(Metric::new(
+            "Spilled",
+            format!(
+                "{} in {} runs",
+                size(stats.spill_bytes),
+                count(stats.spill_runs)
+            ),
+        ));
+    }
+    metrics.extend([
+        Metric::new(
+            "Elapsed",
+            format!(
+                "{:.2} s (signatures {:.2}, verify {:.2})",
+                stats.elapsed_seconds, stats.signature_seconds, stats.verify_seconds
+            ),
+        ),
+        Metric::new("Throughput", rate(rows.rows_total, stats.elapsed_seconds)),
+    ]);
+    summary(
+        "MinHash dedup",
+        &metrics,
+        path,
+        "documents.parquet  decisions.parquet",
+    )
+}
+
+/// Move a progress bar to `done` of `total`.
+pub(crate) fn advance(bar: &ProgressBar, total: u64, done: u64) {
+    if bar.length() != Some(total) {
+        bar.set_length(total);
+    }
+    bar.set_position(done);
 }
 
 pub(crate) fn error(error: &anyhow::Error) {

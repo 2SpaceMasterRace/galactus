@@ -226,40 +226,54 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
 }
 
 #[test]
-fn dedup_bloom_cuts_repeated_paragraphs_and_rejects_a_zero_filter() -> Result<()> {
+fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let input = temp.path().join("shard.parquet");
     let ingested = temp.path().join("ingested");
-    let completed = temp.path().join("bloom");
-    write_shard(&input, ["intro\n\nfooter", "body\n\nfooter", "footer"])?;
+    write_shard(&input, ["intro\nfooter", "body\nfooter", "intro\nfooter"])?;
     ingest(&input, &ingested).assert().success();
 
-    let assert = cargo_bin_cmd!("galactus")
-        .args(["dedup", "bloom"])
-        .arg(&ingested)
-        .arg(&completed)
-        .args([
-            "--field",
-            "paragraph",
-            "--filter-mib",
-            "1",
-            "--count-false-positives",
-        ])
-        .assert()
-        .success();
-    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    let dedup = |method: &str, out: &str, flags: &[&str]| -> Result<(String, Value)> {
+        let completed = temp.path().join(out);
+        let assert = cargo_bin_cmd!("galactus")
+            .args(["dedup", method])
+            .arg(&ingested)
+            .arg(&completed)
+            .args(flags)
+            .assert()
+            .success();
+        let stdout = String::from_utf8(assert.get_output().stdout.clone())?;
+        let run = fs::read_dir(&completed)?.next().expect("one run")?.path();
+        let manifest = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
+        Ok((stdout, manifest))
+    };
+
+    let (stdout, manifest) = dedup(
+        "bloom",
+        "bloom",
+        &["--filter-mib", "1", "--count-false-positives"],
+    )?;
+    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
+    assert!(stdout.contains("Measured FP: 0.0000% (0)"), "{stdout}");
+    assert_eq!(
+        (&manifest["operation"], &manifest["rows"]),
+        (&json!("bloom"), &json!(2))
+    );
+
+    let (stdout, manifest) = dedup("lines", "lines", &["--max-repeats", "2"])?;
     assert!(
-        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nEdited: 1\nParagraphs cut: 2"),
+        stdout.contains("Read: 3\nKept: 3\nDropped: 0\nEdited: 3\nLines: 6\nLines removed: 3"),
         "{stdout}"
     );
-    assert!(stdout.contains("Measured FP: 0.0000% (0)"), "{stdout}");
-    let run = fs::read_dir(&completed)?
-        .next()
-        .expect("one Bloom run")?
-        .path();
-    let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
-    assert_eq!(manifest["operation"], json!("bloom"));
-    assert_eq!(manifest["rows"], json!(2));
+    assert_eq!(manifest["options"]["max_repeats"], json!(2));
+
+    // Every fixture row shares one URL and date: the first copy stays.
+    let (stdout, manifest) = dedup("url", "url", &[])?;
+    assert!(
+        stdout.contains("Read: 3\nKept: 1\nDropped: 2\nURLs: 1"),
+        "{stdout}"
+    );
+    assert_eq!(manifest["operation"], json!("url"));
 
     let assert = cargo_bin_cmd!("galactus")
         .args(["dedup", "bloom"])
@@ -271,6 +285,55 @@ fn dedup_bloom_cuts_repeated_paragraphs_and_rejects_a_zero_filter() -> Result<()
     let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
     assert!(
         stderr.contains("--filter-mib must be at least 1"),
+        "{stderr}"
+    );
+    assert!(!temp.path().join("never").exists());
+    Ok(())
+}
+
+#[test]
+fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("shard.parquet");
+    let ingested = temp.path().join("ingested");
+    let completed = temp.path().join("minhash");
+    write_shard(&input, ["intro\nfooter", "body\nfooter", "Intro, footer!"])?;
+    ingest(&input, &ingested).assert().success();
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "minhash"])
+        .arg(&ingested)
+        .arg(&completed)
+        .args([
+            "--shingle-words",
+            "2",
+            "--threads",
+            "2",
+            "--sample-pairs",
+            "5",
+        ])
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(
+        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nClusters: 1"),
+        "{stdout}"
+    );
+    let run = fs::read_dir(&completed)?.next().expect("one run")?.path();
+    let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
+    assert_eq!(manifest["pairs"], json!("pairs.parquet"));
+    assert!(run.join("pairs.parquet").exists());
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["dedup", "minhash"])
+        .arg(&ingested)
+        .arg(temp.path().join("never"))
+        .args(["--threshold", "1.5"])
+        .assert()
+        .code(1);
+    let stderr = std::str::from_utf8(&assert.get_output().stderr)?;
+    assert!(
+        stderr.contains("--threshold must be between 0 and 1"),
         "{stderr}"
     );
     assert!(!temp.path().join("never").exists());

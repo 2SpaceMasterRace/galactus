@@ -8,7 +8,9 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
+unicode-normalization = { version = "0.1.26", default-features = false }
+unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
+xxhash-rust = { version = "0.8.21", features = ["xxh3", "xxh64"] }
 
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

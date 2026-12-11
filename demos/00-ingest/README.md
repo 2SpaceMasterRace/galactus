@@ -47,3 +47,16 @@ syncing the output data. The command hashes the full source separately
 (0.218–0.378 seconds in these runs), including for a prefix. Peak RSS is from
 macOS `/usr/bin/time -l`. The 256-row batch used about 60% less peak RSS than
 the 1,024-row batch on this shard.
+
+## Raw Common Crawl
+
+The format comes from the extension. `.warc.wet.gz` gives one row per
+conversion record, with `text`, `id`, `url`, `date` and `language`.
+`.warc.gz` gives one row per HTTP response, with the raw payload in `body` and
+its `content_type`; turning HTML into text is R9's job. One format per run.
+
+| Input | Rows | Content | Stage seconds | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 1 WET file, `CC-MAIN-2024-51` `00000` | 29,385 | 239.4 MiB | 1.13 | 84 MiB |
+| 20 WET files, `CC-MAIN-2024-51` and `-46` `00000`–`00009` | 590,913 | 4,700.9 MiB | 23.75 | not measured |
+| 1 WARC file, `CC-MAIN-2024-51` `00000` | 30,051 | 4,658.7 MiB | 11.92 | 1,034 MiB |

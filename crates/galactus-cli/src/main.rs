@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU64, NonZeroUsize};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -10,9 +10,11 @@ use anyhow::{Context, ensure};
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor;
 use clap::{Parser, Subcommand};
+
 use galactus_core::{
-    BloomOptions, BloomProgress, BloomScope, ExactOptions, ExactProgress, IngestOptions,
-    bloom_dedup, exact_dedup, ingest, ingest_shards,
+    BloomOptions, BloomProgress, ExactOptions, ExactProgress, IngestOptions, LinesOptions,
+    LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, UrlOptions, UrlProgress,
+    bloom_dedup, exact_dedup, ingest, ingest_shards, line_dedup, minhash_dedup, url_dedup,
 };
 
 mod terminal;
@@ -37,13 +39,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Ingest FineWeb Parquet shards into a new run.
+    /// Ingest FineWeb Parquet or Common Crawl WET/WARC files into a new run.
     #[command(
         override_usage = "galactus ingest [OPTIONS] <INPUT>... <DESTINATION>",
-        after_help = "Examples:\n  galactus ingest fineweb.parquet runs/\n  galactus ingest shards/*.parquet runs/"
+        after_help = "The format comes from the extension: .parquet (FineWeb), .warc.wet.gz (text) or .warc.gz (raw HTTP responses). One format per run.\n\nExamples:\n  galactus ingest fineweb.parquet runs/\n  galactus ingest CC-MAIN-*.warc.wet.gz runs/"
     )]
     Ingest {
-        /// Input Parquet files followed by the parent directory for the new run.
+        /// Input files followed by the parent directory for the new run.
         #[arg(required = true, value_name = "PATH")]
         paths: Vec<PathBuf>,
         /// Name a new run directory directly instead of passing a destination parent.
@@ -78,26 +80,92 @@ enum Dedup {
         #[arg(long, default_value_t = ExactOptions::default().max_entries)]
         max_entries: NonZeroUsize,
     },
-    /// Drop or edit probable repeats with a fixed-size Bloom filter.
+    /// Drop documents whose exact text a fixed-size Bloom filter has probably seen.
     #[command(
-        after_help = "Examples:\n  galactus dedup bloom runs/run-abc runs/ --field paragraph\n  galactus dedup bloom runs/run-abc runs/ --filter-mib 16 --count-false-positives"
+        after_help = "Examples:\n  galactus dedup bloom runs/run-abc runs/\n  galactus dedup bloom runs/run-abc runs/ --filter-mib 16 --count-false-positives"
     )]
     Bloom {
         /// A completed Galactus run directory.
         input: PathBuf,
         /// The parent directory for the new run.
         destination: PathBuf,
-        /// What counts as one key: document, url or paragraph.
-        #[arg(long, default_value_t = BloomOptions::default().scope)]
-        field: BloomScope,
-        /// Filter size in MiB. About 11 bits per distinct key gives 1% false positives.
+        /// Filter size in MiB. About 11 bits per distinct document gives 1% false positives.
         #[arg(long, default_value_t = BloomOptions::default().filter_bytes.get() >> 20)]
         filter_mib: usize,
-        /// Count false positives against an exact set of keys (uses more memory).
+        /// Count false positives against an exact set of text hashes (uses more memory).
         #[arg(long)]
         count_false_positives: bool,
         /// Rows per read batch (1–4,096).
         #[arg(long, default_value_t = BloomOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+    },
+    /// Drop near-duplicate documents: MinHash LSH, then exact Jaccard inside each cluster.
+    #[command(
+        after_help = "Each cluster keeps its smallest doc_id. Probability that two documents with Jaccard s share a band: 1 - (1 - s^rows)^bands.\n\nExamples:\n  galactus dedup minhash runs/run-abc runs/\n  galactus dedup minhash runs/run-abc runs/ --sample-pairs 20"
+    )]
+    Minhash {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Words per shingle.
+        #[arg(long, default_value_t = MinhashOptions::default().shingle_words)]
+        shingle_words: NonZeroUsize,
+        /// LSH bands.
+        #[arg(long, default_value_t = MinhashOptions::default().bands)]
+        bands: NonZeroUsize,
+        /// MinHash values per band.
+        #[arg(long, default_value_t = MinhashOptions::default().rows)]
+        rows: NonZeroUsize,
+        /// Exact Jaccard at or above which candidates are duplicates; 0 trusts the bands.
+        #[arg(long, default_value_t = MinhashOptions::default().threshold)]
+        threshold: f64,
+        /// Seeds the hash functions.
+        #[arg(long, default_value_t = MinhashOptions::default().seed)]
+        seed: u64,
+        /// Memory in MiB for band rows before they spill to disk.
+        #[arg(long, default_value_t = MinhashOptions::default().memory_bytes.get() >> 20)]
+        memory_mib: usize,
+        /// Worker threads [default: all cores]. Results do not depend on it.
+        #[arg(long)]
+        threads: Option<NonZeroUsize>,
+        /// Write this many candidate pairs per 0.1 similarity band to pairs.parquet.
+        #[arg(long)]
+        sample_pairs: Option<NonZeroUsize>,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = MinhashOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+    },
+    /// Keep the newest copy of each URL, by date.
+    #[command(
+        after_help = "Rows without a URL are kept. Ties and rows without a date keep the earliest copy.\n\nExample:\n  galactus dedup url runs/run-abc runs/"
+    )]
+    Url {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = UrlOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+    },
+    /// Remove lines repeated across many documents (Llama 3).
+    #[command(
+        after_help = "Each bucket of documents is counted, then every copy of a line seen more than --max-repeats times in it is removed.\n\nExample:\n  galactus dedup lines runs/run-abc runs/"
+    )]
+    Lines {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Remove a line seen more than this many times in its bucket.
+        #[arg(long, default_value_t = LinesOptions::default().max_repeats)]
+        max_repeats: u32,
+        /// Documents per counting bucket.
+        #[arg(long, default_value_t = LinesOptions::default().bucket_docs)]
+        bucket_docs: NonZeroU64,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = LinesOptions::default().batch_rows)]
         batch_rows: NonZeroUsize,
     },
 }
@@ -175,7 +243,6 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 Dedup::Bloom {
                     input,
                     destination,
-                    field,
                     filter_mib,
                     count_false_positives,
                     batch_rows,
@@ -191,7 +258,6 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 &destination,
                 BloomOptions {
                     batch_rows,
-                    scope: field,
                     filter_bytes,
                     audit: count_false_positives,
                 },
@@ -205,6 +271,109 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             bar.finish_and_clear();
             let (output, stats) = result?;
             terminal::bloom(&output, &stats).context("write Bloom dedup summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Minhash {
+                    input,
+                    destination,
+                    shingle_words,
+                    bands,
+                    rows,
+                    threshold,
+                    seed,
+                    memory_mib,
+                    threads,
+                    sample_pairs,
+                    batch_rows,
+                },
+        } => {
+            ensure!(
+                (0.0..=1.0).contains(&threshold),
+                "--threshold must be between 0 and 1"
+            );
+            let memory_bytes = memory_mib
+                .checked_mul(1 << 20)
+                .and_then(NonZeroUsize::new)
+                .context("--memory-mib must be at least 1 and fit in memory addresses")?;
+            let bar = terminal::progress("Signatures");
+            let result = minhash_dedup(
+                &input,
+                &destination,
+                MinhashOptions {
+                    batch_rows,
+                    shingle_words,
+                    bands,
+                    rows,
+                    threshold,
+                    seed,
+                    memory_bytes,
+                    threads,
+                    sample_pairs,
+                },
+                |progress: MinhashProgress| {
+                    bar.set_message(match progress.phase {
+                        MinhashPhase::Signatures => "Signatures",
+                        MinhashPhase::Verify => "Verifying",
+                        MinhashPhase::Write => "Writing",
+                    });
+                    terminal::advance(&bar, progress.rows_total, progress.rows_done);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::minhash(&output, &stats).context("write MinHash dedup summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Url {
+                    input,
+                    destination,
+                    batch_rows,
+                },
+        } => {
+            let bar = terminal::progress("URL dedup");
+            let result = url_dedup(
+                &input,
+                &destination,
+                UrlOptions { batch_rows },
+                |progress: UrlProgress| {
+                    terminal::advance(&bar, progress.rows_total, progress.rows_read)
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::url(&output, &stats).context("write URL dedup summary")?;
+            Ok(())
+        }
+        Command::Dedup {
+            method:
+                Dedup::Lines {
+                    input,
+                    destination,
+                    max_repeats,
+                    bucket_docs,
+                    batch_rows,
+                },
+        } => {
+            let bar = terminal::progress("Line dedup");
+            let result = line_dedup(
+                &input,
+                &destination,
+                LinesOptions {
+                    batch_rows,
+                    max_repeats,
+                    bucket_docs,
+                },
+                |progress: LinesProgress| {
+                    terminal::advance(&bar, progress.rows_total, progress.rows_read);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::lines(&output, &stats).context("write line dedup summary")?;
             Ok(())
         }
     }

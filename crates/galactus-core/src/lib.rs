@@ -7,8 +7,18 @@ mod document_run;
 mod exact;
 mod filter_stage;
 mod ingest;
+mod line_dedup;
+mod minhash;
 mod output;
+mod url_dedup;
+mod warc;
 
-pub use bloom::{BloomOptions, BloomProgress, BloomScope, BloomStats, bloom_dedup};
+pub use bloom::{BloomAudit, BloomOptions, BloomProgress, BloomStats, bloom_dedup};
 pub use exact::{ExactOptions, ExactProgress, ExactStats, exact_dedup};
 pub use ingest::{IngestOptions, IngestProgress, IngestStats, ingest, ingest_shards};
+pub use line_dedup::{LinesOptions, LinesProgress, LinesStats, line_dedup};
+pub use minhash::{
+    MinhashCluster, MinhashOptions, MinhashPair, MinhashPhase, MinhashProgress, MinhashStats,
+    minhash_dedup,
+};
+pub use url_dedup::{UrlOptions, UrlProgress, UrlStats, url_dedup};

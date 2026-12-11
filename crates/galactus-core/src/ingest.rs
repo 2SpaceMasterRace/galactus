@@ -1,21 +1,23 @@
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Seek};
+use std::io::{self, BufRead, BufReader, Read, Seek};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, ensure};
-use arrow_array::builder::{StringBuilder, UInt64Builder};
+use arrow_array::builder::{BinaryBuilder, StringBuilder, UInt64Builder};
 use arrow_array::{Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema, SchemaRef};
-use parquet::arrow::arrow_reader::{ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
+use flate2::read::MultiGzDecoder;
+use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::output::{DOCUMENTS, Event, RunOutput, finish_parquet};
+use crate::warc::{Record, WarcReader};
 
 pub(crate) const MAX_BATCH_ROWS: usize = 4_096;
 pub(crate) const MAX_DECODED_BATCH_BYTES: usize = 64 * 1024 * 1024;
@@ -86,11 +88,15 @@ pub struct IngestStats {
     pub rows_per_second: f64,
 }
 
-/// Convert one immutable FineWeb Parquet shard into a local Galactus artifact.
+/// Convert one immutable input file into a local Galactus artifact.
 ///
-/// The input must be a regular file with exactly the nine FineWeb columns. `text` and `id` must be
-/// non-null UTF-8 strings; the remaining fields may be null. Source column order
-/// does not matter. Output preserves input row order and adds `source_row` and
+/// The format comes from the file name. `.parquet` must have exactly the nine
+/// FineWeb columns, with non-null `text` and `id`; column order does not matter.
+/// `.warc.wet.gz` (Common Crawl WET) gives one row per `conversion` record:
+/// `text`, `id`, `url`, `date` and `language`. `.warc.gz` (Common Crawl WARC)
+/// gives one row per HTTP `response` record: the captured payload as `body`,
+/// its `content_type`, `id`, `url` and `date`. Payloads keep their content
+/// encoding; turning HTML into text is extraction, a later stage. Output preserves input row order and adds `source_row` and
 /// `doc_id` (`sha256:<input digest>:<source row>`). A prefix uses the same IDs as
 /// a full run. Each call creates a new directory; only a directory containing
 /// `manifest.json` represents a completed run. On error, partial files may
@@ -156,6 +162,14 @@ fn run<'a>(
     let mut seen = HashSet::new();
     for source in &sources {
         ensure!(
+            source.schema() == first.schema(),
+            "{} is {}, but {} is {}; ingest one format per run",
+            source.path.display(),
+            source.format,
+            first.path.display(),
+            first.format
+        );
+        ensure!(
             seen.insert(&source.sha256),
             "repeated input shard content: {}",
             source.path.display()
@@ -194,7 +208,7 @@ fn run<'a>(
     run.event("ingest", start, Event::Started(progress))?;
     on_progress(progress);
     let result = (|| {
-        let mut writer = run.writer(DOCUMENTS, first.layout.schema.clone())?;
+        let mut writer = run.writer(DOCUMENTS, first.schema())?;
         let mut last_event_rows = 0;
         for source in &sources {
             let rows_before_shard = progress.rows_written;
@@ -203,14 +217,11 @@ fn run<'a>(
                 continue;
             }
             let doc_prefix = format!("sha256:{}:", source.sha256);
-            for batch in source.reader(options.batch_rows, rows)? {
+            for batch in source.batches(options.batch_rows, rows, &doc_prefix)? {
                 let row = progress.rows_written - rows_before_shard;
-                let context = || format!("read {} at source row {row}", source.path.display());
-                let batch = batch.with_context(context)?;
-                let (batch, text_bytes) = source
-                    .layout
-                    .add_provenance(&batch, row, &doc_prefix)
-                    .with_context(context)?;
+                let (batch, text_bytes) = batch.with_context(|| {
+                    format!("read {} at source row {row}", source.path.display())
+                })?;
                 writer.write(&batch).with_context(|| {
                     format!(
                         "write {} at source row {row} to {}",
@@ -279,15 +290,63 @@ fn run<'a>(
 #[derive(Serialize)]
 pub(crate) struct Source<'a> {
     pub(crate) path: &'a Path,
+    format: &'static str,
     sha256: String,
     rows: u64,
     bytes: u64,
     #[serde(skip)]
-    layout: Layout,
+    kind: Kind,
+}
+
+/// What an input file holds, decided by its name.
+enum Kind {
+    FineWeb(Layout),
+    Wet,
+    Warc,
+}
+
+/// The input format, from the file name.
+fn format_of(path: &Path) -> Result<&'static str> {
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    if name.ends_with(".warc.wet.gz") {
+        Ok("wet")
+    } else if name.ends_with(".warc.gz") {
+        Ok("warc")
+    } else if name.ends_with(".parquet") {
+        Ok("fineweb")
+    } else {
+        anyhow::bail!(
+            "{}: expected .parquet, .warc.wet.gz or .warc.gz",
+            path.display()
+        )
+    }
+}
+
+impl Kind {
+    /// Whether a WARC record becomes a row. Both passes use this, so the
+    /// counted rows and the written rows agree.
+    fn selects(&self, record: &Record) -> bool {
+        match self {
+            Self::FineWeb(_) => false,
+            Self::Wet => record.warc_type == "conversion",
+            Self::Warc => {
+                record.warc_type == "response"
+                    && record
+                        .content_type
+                        .as_deref()
+                        .is_some_and(|t| t.starts_with("application/http"))
+                    && record.http_payload().is_some()
+            }
+        }
+    }
 }
 
 impl<'a> Source<'a> {
     fn open(path: &'a Path) -> Result<Self> {
+        let format = format_of(path)?;
         let mut file = File::open(path).with_context(|| format!("open {}", path.display()))?;
         let metadata = file
             .metadata()
@@ -297,35 +356,257 @@ impl<'a> Source<'a> {
             "{} is not a regular file",
             path.display()
         );
-        let sha256 = sha256(&mut file).with_context(|| format!("hash {}", path.display()))?;
-        file.rewind()
-            .with_context(|| format!("rewind {}", path.display()))?;
-        let builder = ParquetRecordBatchReaderBuilder::try_new(file)
-            .with_context(|| format!("read Parquet metadata from {}", path.display()))?;
-        let rows = u64::try_from(builder.metadata().file_metadata().num_rows())
-            .with_context(|| format!("negative Parquet row count in {}", path.display()))?;
-        let layout = Layout::new(builder.schema())
-            .with_context(|| format!("invalid FineWeb schema in {}", path.display()))?;
+        let (kind, sha256, rows) = if format == "fineweb" {
+            let sha256 = sha256(&mut file).with_context(|| format!("hash {}", path.display()))?;
+            file.rewind()
+                .with_context(|| format!("rewind {}", path.display()))?;
+            let builder = ParquetRecordBatchReaderBuilder::try_new(file)
+                .with_context(|| format!("read Parquet metadata from {}", path.display()))?;
+            let rows = u64::try_from(builder.metadata().file_metadata().num_rows())
+                .with_context(|| format!("negative Parquet row count in {}", path.display()))?;
+            let layout = Layout::new(builder.schema())
+                .with_context(|| format!("invalid FineWeb schema in {}", path.display()))?;
+            (Kind::FineWeb(layout), sha256, rows)
+        } else {
+            let kind = if format == "wet" {
+                Kind::Wet
+            } else {
+                Kind::Warc
+            };
+            // One pass hashes the compressed bytes and counts the selected
+            // records, so the row total is known before writing starts.
+            let mut hashing = Hashing {
+                inner: file,
+                hash: Sha256::new(),
+            };
+            let mut records = WarcReader::new(BufReader::with_capacity(
+                256 * 1024,
+                MultiGzDecoder::new(&mut hashing),
+            ));
+            let mut record = Record::default();
+            let mut rows = 0_u64;
+            while records
+                .next_into(&mut record)
+                .with_context(|| format!("read {}", path.display()))?
+            {
+                rows += u64::from(kind.selects(&record));
+            }
+            drop(records);
+            io::copy(&mut hashing, &mut io::sink())
+                .with_context(|| format!("hash {}", path.display()))?;
+            (kind, hex_digest(hashing.hash), rows)
+        };
         Ok(Self {
             path,
+            format,
             sha256,
             rows,
             bytes: metadata.len(),
-            layout,
+            kind,
         })
     }
 
-    fn reader(&self, batch_rows: NonZeroUsize, rows: u64) -> Result<ParquetRecordBatchReader> {
+    fn schema(&self) -> SchemaRef {
+        match &self.kind {
+            Kind::FineWeb(layout) => layout.schema.clone(),
+            Kind::Wet => Arc::new(Schema::new(vec![
+                Field::new("text", DataType::Utf8, false),
+                Field::new("id", DataType::Utf8, false),
+                Field::new("url", DataType::Utf8, true),
+                Field::new("date", DataType::Utf8, true),
+                Field::new("language", DataType::Utf8, true),
+                Field::new("doc_id", DataType::Utf8, false),
+                Field::new("source_row", DataType::UInt64, false),
+            ])),
+            Kind::Warc => Arc::new(Schema::new(vec![
+                Field::new("body", DataType::Binary, false),
+                Field::new("content_type", DataType::Utf8, true),
+                Field::new("id", DataType::Utf8, false),
+                Field::new("url", DataType::Utf8, true),
+                Field::new("date", DataType::Utf8, true),
+                Field::new("doc_id", DataType::Utf8, false),
+                Field::new("source_row", DataType::UInt64, false),
+            ])),
+        }
+    }
+
+    /// The first `rows` rows as batches with provenance, and their content bytes.
+    fn batches<'s>(
+        &'s self,
+        batch_rows: NonZeroUsize,
+        rows: u64,
+        doc_prefix: &'s str,
+    ) -> Result<Batches<'s>> {
         let file =
             File::open(self.path).with_context(|| format!("open {}", self.path.display()))?;
-        let context = || format!("build Parquet reader for {}", self.path.display());
-        let mut builder = ParquetRecordBatchReaderBuilder::try_new(file)
-            .with_context(context)?
-            .with_batch_size(batch_rows.get());
-        if rows < self.rows {
-            builder = builder.with_limit(usize::try_from(rows).context("row limit exceeds usize")?);
+        match &self.kind {
+            Kind::FineWeb(layout) => {
+                let context = || format!("build Parquet reader for {}", self.path.display());
+                let mut builder = ParquetRecordBatchReaderBuilder::try_new(file)
+                    .with_context(context)?
+                    .with_batch_size(batch_rows.get());
+                if rows < self.rows {
+                    builder = builder
+                        .with_limit(usize::try_from(rows).context("row limit exceeds usize")?);
+                }
+                let mut row = 0;
+                Ok(Box::new(builder.build().with_context(context)?.map(
+                    move |batch| {
+                        let batch = batch?;
+                        let first = row;
+                        row += batch.num_rows() as u64;
+                        layout.add_provenance(&batch, first, doc_prefix)
+                    },
+                )))
+            }
+            Kind::Wet | Kind::Warc => Ok(Box::new(WarcBatches {
+                source: self,
+                records: WarcReader::new(BufReader::with_capacity(
+                    256 * 1024,
+                    MultiGzDecoder::new(file),
+                )),
+                record: Record::default(),
+                schema: self.schema(),
+                batch_rows: batch_rows.get(),
+                remaining: rows,
+                row: 0,
+                doc_prefix,
+                pending: false,
+            })),
         }
-        builder.build().with_context(context)
+    }
+}
+
+/// Batches with provenance, each with its content bytes.
+type Batches<'s> = Box<dyn Iterator<Item = Result<(RecordBatch, u64)>> + 's>;
+
+/// Builds Arrow batches from the selected records of a WARC or WET file.
+struct WarcBatches<'s> {
+    source: &'s Source<'s>,
+    records: WarcReader<BufReader<MultiGzDecoder<File>>>,
+    record: Record,
+    schema: SchemaRef,
+    batch_rows: usize,
+    remaining: u64,
+    row: u64,
+    doc_prefix: &'s str,
+    /// The current record was read but did not fit the previous batch.
+    pending: bool,
+}
+
+/// A WARC batch ends early once its content reaches this many bytes, so one
+/// batch stays under `MAX_DECODED_BATCH_BYTES` even when every captured page
+/// is near Common Crawl's 1 MiB truncation limit.
+const BATCH_CONTENT_BYTES: u64 = MAX_DECODED_BATCH_BYTES as u64 / 2;
+
+impl Iterator for WarcBatches<'_> {
+    type Item = Result<(RecordBatch, u64)>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        (self.remaining > 0).then(|| self.next_batch())
+    }
+}
+
+impl WarcBatches<'_> {
+    fn next_batch(&mut self) -> Result<(RecordBatch, u64)> {
+        let wet = matches!(self.source.kind, Kind::Wet);
+        let size = self
+            .batch_rows
+            .min(usize::try_from(self.remaining).unwrap_or(usize::MAX));
+        let mut text = StringBuilder::new();
+        let mut body = BinaryBuilder::new();
+        let mut content_types = StringBuilder::new();
+        let mut ids = StringBuilder::new();
+        let mut urls = StringBuilder::new();
+        let mut dates = StringBuilder::new();
+        let mut languages = StringBuilder::new();
+        let mut doc_ids = StringBuilder::new();
+        let mut source_rows = UInt64Builder::with_capacity(size);
+        let mut bytes = 0;
+        let mut doc_id = String::new();
+        let mut taken = 0;
+        while taken < size {
+            if !std::mem::take(&mut self.pending) {
+                loop {
+                    ensure!(
+                        self.records.next_into(&mut self.record)?,
+                        "file ended before row {}; it changed after it was counted",
+                        self.row
+                    );
+                    if self.source.kind.selects(&self.record) {
+                        break;
+                    }
+                }
+            }
+            if taken > 0 && bytes + self.record.block.len() as u64 > BATCH_CONTENT_BYTES {
+                self.pending = true;
+                break;
+            }
+            taken += 1;
+            let record = &self.record;
+            if wet {
+                let value = String::from_utf8_lossy(&record.block);
+                ensure!(
+                    value.len() <= MAX_TEXT_BYTES,
+                    "text at source row {} exceeds {MAX_TEXT_BYTES} bytes",
+                    self.row
+                );
+                bytes += value.len() as u64;
+                text.append_value(value);
+                languages.append_option(record.language.as_deref());
+            } else {
+                let (content_type, payload) = record
+                    .http_payload()
+                    .context("selected record has no HTTP payload")?;
+                bytes += payload.len() as u64;
+                body.append_value(payload);
+                content_types.append_option(content_type);
+            }
+            ids.append_value(&record.record_id);
+            urls.append_option(record.target_uri.as_deref());
+            dates.append_option(record.date.as_deref());
+            doc_id.clear();
+            write!(doc_id, "{}{}", self.doc_prefix, self.row)?;
+            doc_ids.append_value(&doc_id);
+            source_rows.append_value(self.row);
+            self.row += 1;
+        }
+        self.remaining -= taken as u64;
+        let mut columns: Vec<arrow_array::ArrayRef> = if wet {
+            vec![Arc::new(text.finish())]
+        } else {
+            vec![Arc::new(body.finish()), Arc::new(content_types.finish())]
+        };
+        columns.extend([
+            Arc::new(ids.finish()) as _,
+            Arc::new(urls.finish()) as _,
+            Arc::new(dates.finish()) as _,
+        ]);
+        if wet {
+            columns.push(Arc::new(languages.finish()));
+        }
+        columns.push(Arc::new(doc_ids.finish()));
+        columns.push(Arc::new(source_rows.finish()));
+        let batch = RecordBatch::try_new(self.schema.clone(), columns)?;
+        ensure!(
+            batch.get_array_memory_size() <= MAX_DECODED_BATCH_BYTES,
+            "decoded batch exceeds {MAX_DECODED_BATCH_BYTES} bytes; reduce --batch-rows"
+        );
+        Ok((batch, bytes))
+    }
+}
+
+/// Hashes every byte read through it.
+struct Hashing {
+    inner: File,
+    hash: Sha256,
+}
+
+impl Read for Hashing {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.hash.update(&buf[..read]);
+        Ok(read)
     }
 }
 
