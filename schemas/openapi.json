@@ -143,7 +143,7 @@
           "cpu_percent": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -153,7 +153,7 @@
             "title": "Cpu Percent"
           },
           "cpu_seconds": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Cpu Seconds",
             "type": "number"
           },
@@ -162,7 +162,7 @@
             "type": "number"
           },
           "peak_rss_bytes": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Peak Rss Bytes",
             "type": "integer"
           },
@@ -360,7 +360,7 @@
           "cpu_seconds": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "number"
               },
               {
@@ -370,29 +370,29 @@
             "title": "Cpu Seconds"
           },
           "dropped": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Dropped",
             "type": "integer"
           },
           "elapsed_seconds": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Elapsed Seconds",
             "type": "number"
           },
           "kept": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Kept",
             "type": "integer"
           },
           "processed": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Processed",
             "type": "integer"
           },
           "rss_bytes": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -402,12 +402,12 @@
             "title": "Rss Bytes"
           },
           "sequences": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Sequences",
             "type": "integer"
           },
           "tokens": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Tokens",
             "type": "integer"
           }
@@ -502,7 +502,7 @@
   "info": {
     "description": "Draft contract, pending Python/Rust/frontend owner review.",
     "title": "Galactus proposed API",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "openapi": "3.1.0",
   "paths": {

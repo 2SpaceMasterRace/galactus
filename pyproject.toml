@@ -1,6 +1,6 @@
 [project]
 name = "galactus-py"
-version = "0.1.0"
+version = "0.1.1"
 description = "Build pretraining datasets and track their lineage"
 requires-python = ">=3.15"
 license = "MIT"

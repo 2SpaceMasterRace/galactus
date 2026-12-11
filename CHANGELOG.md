@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.1](https://github.com/2SpaceMasterRace/galactus/compare/v0.1.0...v0.1.1) (2026-12-11)
+
+
+### Features
+
+* **cli:** add galactus update for release binaries ([4511ea7](https://github.com/2SpaceMasterRace/galactus/commit/4511ea74462e8d79c31cee47b9aa95bdf3894f07))
+* **decontaminate:** drop documents containing MMLU, GSM8K or HellaSwag text ([ba9d518](https://github.com/2SpaceMasterRace/galactus/commit/ba9d51841dc3ac97998653b847df1a5ff5132fc3))
+* **kernels:** word n-gram index for benchmark decontamination ([721833f](https://github.com/2SpaceMasterRace/galactus/commit/721833f2312c6b839e700150581a727e38c7251d))
+* **packaging:** snap build, Homebrew/Scoop tap updates, and install docs ([cefa311](https://github.com/2SpaceMasterRace/galactus/commit/cefa311ffe34c9366209f9d9f2314872edf10c43))
+
+
+### Bug Fixes
+
+* **python:** derive __version__ from installed package metadata ([b72ccd7](https://github.com/2SpaceMasterRace/galactus/commit/b72ccd7667247d5fccd99ba57b8fe1fbaec8e802))
+* **python:** derive __version__ from installed package metadata ([e8bc591](https://github.com/2SpaceMasterRace/galactus/commit/e8bc591f90835a89ea076c2b1003f9abc66afdf0))
+* **python:** narrow version fallback exceptions per lint ([191908a](https://github.com/2SpaceMasterRace/galactus/commit/191908a1216ab558b9286c41c5f7ecebfab79857))
+* **python:** resolve __version__ from metadata or pyproject; note release secrets in plans ([a68dd9d](https://github.com/2SpaceMasterRace/galactus/commit/a68dd9d2ff86ed1e93d77b9c3d4e1cf7163b9adb))
+* **python:** version from metadata/pyproject; release secrets in plans.md ([7a87662](https://github.com/2SpaceMasterRace/galactus/commit/7a8766208daf4c5a3d79cd0ff486030755f340ce))
+* **release:** bump openapi info.version with releases ([d840a0c](https://github.com/2SpaceMasterRace/galactus/commit/d840a0c892f35934d78f8bb7891fc8f2c94541c0))
+* **release:** keep openapi info.version in sync on releases ([08eddf1](https://github.com/2SpaceMasterRace/galactus/commit/08eddf13ce0a068997bd8982b6c31106852a3cf3))
+
 ## 0.1.0 (2026-12-11)
 
 
