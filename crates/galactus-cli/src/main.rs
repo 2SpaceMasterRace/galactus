@@ -22,6 +22,7 @@ use galactus_core::{
 };
 
 mod terminal;
+mod update;
 
 #[derive(Parser)]
 #[command(
@@ -105,6 +106,12 @@ enum Command {
         /// Do not read or store results in the local cache.
         #[arg(long)]
         no_cache: bool,
+    },
+    /// Update the galactus binary to the latest release.
+    Update {
+        /// Only report whether an update is available.
+        #[arg(long)]
+        check: bool,
     },
     /// Inspect the local result cache.
     Cache {
@@ -301,6 +308,11 @@ enum Dedup {
 
 fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
+        Command::Update { check } => {
+            let info = update::run(check)?;
+            terminal::update(&info.current, &info.latest, &info.status)
+                .context("write update summary")
+        }
         Command::Cache { command } => match command {
             CacheCommand::List => {
                 let entries = galactus_core::cache_list()?;

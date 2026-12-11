@@ -411,6 +411,18 @@ pub(crate) fn apply_no_cache(no_cache: bool) {
     }
 }
 
+pub(crate) fn update(current: &str, latest: &str, status: &str) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", layout.label("Update"))?;
+    let rows = [
+        [Cell::label("Current"), Cell::number(current, Color::Cyan)],
+        [Cell::label("Latest"), Cell::number(latest, ACCENT)],
+        [Cell::label("Status"), Cell::plain(status)],
+    ];
+    layout.record(&mut out, &rows)
+}
+
 pub(crate) fn error(error: &anyhow::Error) {
     let label = Style::new()
         .red()
