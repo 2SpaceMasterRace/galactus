@@ -13,7 +13,7 @@ use arrow_array::{Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Field, Schema, SchemaRef};
 use flate2::read::MultiGzDecoder;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::output::{DOCUMENTS, Event, RunOutput, finish_parquet};
@@ -55,7 +55,7 @@ impl Default for IngestOptions {
 }
 
 /// Counts reported at the start and after each successfully written batch.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct IngestProgress {
     /// Rows written so far.
     pub rows_written: u64,
@@ -66,7 +66,7 @@ pub struct IngestProgress {
 }
 
 /// Timings and counts for a committed ingest run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct IngestStats {
     /// SHA-256 of the input file, or of the concatenated hex digests of multiple inputs in order.
     pub input_sha256: String,
@@ -86,6 +86,9 @@ pub struct IngestStats {
     pub ingest_seconds: f64,
     /// Written rows per ingest second, excluding the source checksum pass.
     pub rows_per_second: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 /// Convert one immutable input file into a local Galactus artifact.
@@ -111,9 +114,55 @@ pub fn ingest(
     input: &Path,
     output: &Path,
     options: IngestOptions,
-    on_progress: impl FnMut(IngestProgress),
+    mut on_progress: impl FnMut(IngestProgress),
 ) -> Result<IngestStats> {
-    let (_, stats) = run([input], options, || RunOutput::create(output), on_progress)?;
+    let start = Instant::now();
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "ingest",
+                "1",
+                &crate::cache::sha256_file(input)?,
+                &options
+                    .limit
+                    .map_or_else(|| "all".to_owned(), |n| n.to_string()),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((entry, mut stats)) = crate::cache::hit_as::<IngestStats>(root, key)
+    {
+        crate::cache::materialize(&entry, output)?;
+        stats.cached = true;
+        stats.checksum_seconds = 0.0;
+        stats.ingest_seconds = start.elapsed().as_secs_f64();
+        stats.rows_per_second = 0.0;
+        crate::cache::record(
+            root,
+            "ingest",
+            key,
+            true,
+            &input.display().to_string(),
+            output,
+            stats.ingest_seconds,
+        );
+        on_progress(IngestProgress {
+            rows_written: stats.rows_written,
+            rows_total: stats.rows_written,
+            text_bytes: stats.text_bytes,
+        });
+        return Ok(stats);
+    }
+    let (_, stats) = run(
+        [input],
+        options,
+        || RunOutput::create(output),
+        on_progress,
+        &cache_root,
+        &cache_key,
+    )?;
     Ok(stats)
 }
 
@@ -131,13 +180,59 @@ pub fn ingest_shards(
     inputs: &[PathBuf],
     destination: &Path,
     options: IngestOptions,
-    on_progress: impl FnMut(IngestProgress),
+    mut on_progress: impl FnMut(IngestProgress),
 ) -> Result<(PathBuf, IngestStats)> {
+    let start = Instant::now();
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "ingest",
+                "1",
+                &inputs
+                    .iter()
+                    .map(|p| crate::cache::sha256_file(p))
+                    .collect::<Result<Vec<_>>>()
+                    .map(|hashes| hashes.join(","))?,
+                &options
+                    .limit
+                    .map_or_else(|| "all".to_owned(), |n| n.to_string()),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<IngestStats>(root, key)
+    {
+        stats.cached = true;
+        stats.checksum_seconds = 0.0;
+        stats.ingest_seconds = start.elapsed().as_secs_f64();
+        stats.rows_per_second = 0.0;
+        crate::cache::record(
+            root,
+            "ingest",
+            key,
+            true,
+            &inputs
+                .first()
+                .map_or_else(String::new, |p| p.display().to_string()),
+            &path,
+            stats.ingest_seconds,
+        );
+        on_progress(IngestProgress {
+            rows_written: stats.rows_written,
+            rows_total: stats.rows_written,
+            text_bytes: stats.text_bytes,
+        });
+        return Ok((path, stats));
+    }
     run(
         inputs.iter().map(PathBuf::as_path),
         options,
         || RunOutput::create_in(destination),
         on_progress,
+        &cache_root,
+        &cache_key,
     )
 }
 
@@ -146,6 +241,8 @@ fn run<'a>(
     options: IngestOptions,
     create_output: impl FnOnce() -> Result<RunOutput>,
     mut on_progress: impl FnMut(IngestProgress),
+    cache_root: &Option<PathBuf>,
+    cache_key: &Option<String>,
 ) -> Result<(PathBuf, IngestStats)> {
     ensure!(
         options.batch_rows.get() <= MAX_BATCH_ROWS,
@@ -275,6 +372,7 @@ fn run<'a>(
         output_bytes,
         checksum_seconds,
         ingest_seconds,
+        cached: false,
         rows_per_second: if ingest_seconds > 0.0 {
             progress.rows_written as f64 / ingest_seconds
         } else {
@@ -284,6 +382,20 @@ fn run<'a>(
     run.event("ingest", start, Event::Finished(progress))?;
     let path = run.path().to_owned();
     run.commit(&sources, options, &stats)?;
+    if let (Some(root), Some(key)) = (cache_root, cache_key) {
+        let _ = crate::cache::store(root, key, "ingest", &path);
+        crate::cache::record(
+            root,
+            "ingest",
+            key,
+            false,
+            &sources
+                .first()
+                .map_or_else(String::new, |s| s.path.display().to_string()),
+            &path,
+            stats.ingest_seconds,
+        );
+    }
     Ok((path, stats))
 }
 

@@ -1,8 +1,11 @@
+use std::borrow::Cow;
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
 
-use console::{Color, Style, Term};
-use galactus_core::{BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, UrlStats};
+use console::{Color, Style, Term, measure_text_width};
+use galactus_core::{
+    BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, QualityStats, UrlStats,
+};
 use indicatif::{ProgressBar, ProgressStyle};
 
 struct Metric {
@@ -11,12 +14,19 @@ struct Metric {
     color: Color,
 }
 
+/// Accent color shared by Clap headings, borders, labels, and progress.
+pub(crate) const ACCENT: Color = Color::Green;
+
+/// [`ACCENT`] for Clap's own styling API.
+pub(crate) const ACCENT_ANSI: clap::builder::styling::AnsiColor =
+    clap::builder::styling::AnsiColor::Green;
+
 impl Metric {
     fn new(label: &'static str, value: String) -> Self {
         Self {
             label,
             value,
-            color: Color::Cyan,
+            color: ACCENT,
         }
     }
 
@@ -28,7 +38,7 @@ impl Metric {
 
 pub(crate) fn progress(label: &'static str) -> ProgressBar {
     let template = if stderr_color() {
-        "{msg:.cyan.bold}  {wide_bar:.cyan/blue}  {pos}/{len}"
+        "{msg:.green.bold}  {wide_bar:.green/blue}  {pos}/{len}"
     } else {
         "{msg}  {wide_bar}  {pos}/{len}"
     };
@@ -46,11 +56,16 @@ pub(crate) fn ingest(path: &Path, stats: &IngestStats) -> io::Result<()> {
             Metric::new("Content", size(stats.text_bytes)),
             Metric::new("Parquet", size(stats.output_bytes)),
             Metric::new("Setup", format!("{:.2} s", stats.checksum_seconds)),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.ingest_seconds)),
             Metric::new("Throughput", rate(stats.rows_written, stats.ingest_seconds)),
         ],
         path,
         "documents.parquet",
+        stats.cached.then_some(stats.ingest_seconds),
     )
 }
 
@@ -67,12 +82,110 @@ pub(crate) fn exact(path: &Path, stats: &ExactStats) -> io::Result<()> {
                 format!("{} ({drop_rate:.4}%)", count(rows.rows_dropped)),
             )
             .color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
+}
+
+pub(crate) fn quality(path: &Path, stats: &QualityStats) -> io::Result<()> {
+    let rows = stats.rows;
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    render_summary(
+        &mut out,
+        "Quality filter",
+        &[
+            Metric::new("Read", count(rows.rows_read)),
+            Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+            Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
+            Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+            Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+        ],
+        path,
+        "documents.parquet  decisions.parquet  stats.json",
+        layout,
+        stats.cached.then_some(stats.elapsed_seconds),
+    )?;
+    writeln!(out)?;
+    render_funnel(&mut out, layout, &stats.funnel)
+}
+
+fn render_funnel(
+    out: &mut impl Write,
+    layout: Layout,
+    funnel: &[galactus_core::RuleCounts],
+) -> io::Result<()> {
+    let rows: Vec<_> = funnel
+        .iter()
+        .enumerate()
+        .map(|(index, rule)| {
+            [
+                Cell::label(count(index as u64)),
+                Cell::plain(rule.rule_id.as_ref()),
+                Cell::number(count(rule.input), Color::Cyan),
+                Cell::number(count(rule.dropped), Color::Yellow),
+                Cell::number(count(rule.remaining), ACCENT),
+            ]
+        })
+        .collect();
+    layout.headed_table(out, ["#", "Rule", "Input", "Dropped", "Remaining"], &rows)
+}
+
+pub(crate) fn cache_list(entries: &[galactus_core::CacheInfo]) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", layout.label("Result cache"))?;
+    if entries.is_empty() {
+        return writeln!(out, "No cached runs.");
+    }
+    let rows: Vec<_> = entries
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            [
+                Cell::label(count(index as u64)),
+                Cell::plain(&entry.key[..12]),
+                Cell::plain(entry.stage.as_str()),
+                Cell::number(count(entry.hits), Color::Cyan),
+                Cell::plain(entry.last_used_unix.to_string()),
+                Cell::number(size(entry.size_bytes), ACCENT),
+            ]
+        })
+        .collect();
+    layout.headed_table(
+        &mut out,
+        ["#", "Key", "Stage", "Hits", "Last used (unix)", "Size"],
+        &rows,
+    )
+}
+
+pub(crate) fn cache_pruned(removed: usize, max_mib: usize) -> io::Result<()> {
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    writeln!(out, "{}", layout.label("Cache prune"))?;
+    let rows = [
+        [
+            Cell::label("Removed"),
+            Cell::number(count(removed as u64), Color::Yellow),
+        ],
+        [
+            Cell::label("Budget"),
+            Cell::number(format!("{max_mib} MiB"), ACCENT),
+        ],
+    ];
+    layout.record(&mut out, &rows)
 }
 
 pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
@@ -98,6 +211,10 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         ));
     }
     metrics.extend([
+        Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
         Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
         Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
     ]);
@@ -106,6 +223,7 @@ pub(crate) fn bloom(path: &Path, stats: &BloomStats) -> io::Result<()> {
         &metrics,
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -119,11 +237,16 @@ pub(crate) fn url(path: &Path, stats: &UrlStats) -> io::Result<()> {
             Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
             Metric::new("URLs", count(stats.distinct_urls)),
             Metric::new("No URL", count(stats.rows_without_url)),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -138,11 +261,16 @@ pub(crate) fn lines(path: &Path, stats: &LinesStats) -> io::Result<()> {
             Metric::new("Edited", count(rows.rows_edited)).color(Color::Yellow),
             Metric::new("Lines", count(rows.lines_read)),
             Metric::new("Lines removed", count(rows.lines_removed)).color(Color::Yellow),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
             Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
             Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
         ],
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -170,6 +298,10 @@ pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
     }
     metrics.extend([
         Metric::new(
+            "Cache",
+            if stats.cached { "hit" } else { "miss" }.to_owned(),
+        ),
+        Metric::new(
             "Elapsed",
             format!(
                 "{:.2} s (signatures {:.2}, verify {:.2})",
@@ -183,6 +315,7 @@ pub(crate) fn minhash(path: &Path, stats: &MinhashStats) -> io::Result<()> {
         &metrics,
         path,
         "documents.parquet  decisions.parquet",
+        stats.cached.then_some(stats.elapsed_seconds),
     )
 }
 
@@ -194,6 +327,13 @@ pub(crate) fn advance(bar: &ProgressBar, total: u64, done: u64) {
     bar.set_position(done);
 }
 
+/// Disable the result cache for this process (see `--no-cache` flags).
+pub(crate) fn apply_no_cache(no_cache: bool) {
+    if no_cache {
+        galactus_core::cache::disable();
+    }
+}
+
 pub(crate) fn error(error: &anyhow::Error) {
     let label = Style::new()
         .red()
@@ -203,17 +343,21 @@ pub(crate) fn error(error: &anyhow::Error) {
     eprintln!("{label} {}", escape_controls(&format!("{error:#}")));
 }
 
-fn summary(title: &str, metrics: &[Metric], path: &Path, files: &str) -> io::Result<()> {
-    let terminal = io::stdout().is_terminal();
-    let width = terminal.then(|| usize::from(Term::stdout().size().1));
-    render(
+fn summary(
+    title: &str,
+    metrics: &[Metric],
+    path: &Path,
+    files: &str,
+    cached_elapsed: Option<f64>,
+) -> io::Result<()> {
+    render_summary(
         &mut io::stdout().lock(),
         title,
         metrics,
         path,
         files,
-        width,
-        terminal && !no_color() && console::colors_enabled(),
+        Layout::stdout(),
+        cached_elapsed,
     )
 }
 
@@ -225,64 +369,215 @@ fn no_color() -> bool {
     std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty())
 }
 
-fn render(
+fn render_summary(
     out: &mut impl Write,
     title: &str,
     metrics: &[Metric],
     path: &Path,
     files: &str,
-    terminal_width: Option<usize>,
-    color: bool,
+    layout: Layout,
+    cached_elapsed: Option<f64>,
 ) -> io::Result<()> {
-    let heading = Style::new().cyan().bold();
-    let border = Style::new().blue().dim();
-    writeln!(out, "{}", heading.apply_to(title).force_styling(color))?;
-
-    // Metric labels and formatted numbers are ASCII. Paths stay outside the
-    // grid, so their display width cannot change the alignment of the columns.
-    let widths: Vec<_> = metrics
+    writeln!(out, "{}", layout.label(title))?;
+    if let Some(elapsed) = cached_elapsed {
+        writeln!(
+            out,
+            "{}",
+            layout.label(&format!("Cached ({})", format_elapsed(elapsed)))
+        )?;
+    }
+    let rows: Vec<_> = metrics
         .iter()
-        .map(|m| m.label.len().max(m.value.len()))
+        .map(|metric| {
+            [
+                Cell::label(metric.label),
+                Cell::number(metric.value.as_str(), metric.color),
+            ]
+        })
         .collect();
-    let needed_width = 1 + widths.iter().map(|width| width + 3).sum::<usize>();
-    if terminal_width.is_some_and(|width| width >= needed_width) {
-        let segments: Vec<_> = widths.iter().map(|width| "─".repeat(width + 2)).collect();
-        let separator = border.apply_to("│").force_styling(color);
-        let top = format!("╭{}╮", segments.join("┬"));
-        let middle = format!("├{}┤", segments.join("┼"));
-        let bottom = format!("╰{}╯", segments.join("┴"));
-        writeln!(out, "{}", border.apply_to(top).force_styling(color))?;
-        write!(out, "{separator}")?;
-        for (metric, &width) in metrics.iter().zip(&widths) {
-            let label = format!("{:<width$}", metric.label);
-            write!(
-                out,
-                " {} {separator}",
-                heading.apply_to(label).force_styling(color)
-            )?;
-        }
-        writeln!(out)?;
-        writeln!(out, "{}", border.apply_to(middle).force_styling(color))?;
-        write!(out, "{separator}")?;
-        for (metric, &width) in metrics.iter().zip(&widths) {
-            let value = format!("{:>width$}", metric.value);
-            let value = Style::new()
-                .fg(metric.color)
-                .apply_to(value)
-                .force_styling(color);
-            write!(out, " {value} {separator}")?;
-        }
-        writeln!(out)?;
-        writeln!(out, "{}", border.apply_to(bottom).force_styling(color))?;
-    } else {
-        for metric in metrics {
-            writeln!(out, "{}: {}", metric.label, metric.value)?;
+    layout.record(out, &rows)?;
+    writeln!(
+        out,
+        "{} {}",
+        layout.label("Run:"),
+        escape_controls(&path.to_string_lossy())
+    )?;
+    writeln!(out, "{} {files}", layout.label("Files:"))
+}
+
+#[derive(Clone, Copy)]
+struct Layout {
+    width: Option<usize>,
+    use_color: bool,
+}
+
+impl Layout {
+    fn stdout() -> Self {
+        let terminal = io::stdout().is_terminal();
+        Self {
+            width: terminal.then(|| usize::from(Term::stdout().size().1)),
+            use_color: terminal && !no_color() && console::colors_enabled(),
         }
     }
-    let run = heading.apply_to("Run:").force_styling(color);
-    let files_label = heading.apply_to("Files:").force_styling(color);
-    writeln!(out, "{run} {}", escape_controls(&path.to_string_lossy()))?;
-    writeln!(out, "{files_label} {files}")
+
+    fn label(self, text: &str) -> console::StyledObject<&str> {
+        label_style().apply_to(text).force_styling(self.use_color)
+    }
+
+    /// Nushell-style `label | value` record: rounded borders, no header.
+    fn record(self, out: &mut impl Write, rows: &[[Cell<'_>; 2]]) -> io::Result<()> {
+        let mut widths = [0; 2];
+        for row in rows {
+            for (width, cell) in widths.iter_mut().zip(row) {
+                *width = (*width).max(measure_text_width(&cell.text));
+            }
+        }
+        if self.fits(&widths) {
+            self.frame(out, &widths, None, rows)
+        } else {
+            for [label, value] in rows {
+                writeln!(
+                    out,
+                    "{}: {}",
+                    label.styled(self.use_color),
+                    value.styled(self.use_color)
+                )?;
+            }
+            Ok(())
+        }
+    }
+
+    /// Nushell-style headed table: header separator, no row separators.
+    fn headed_table<const N: usize>(
+        self,
+        out: &mut impl Write,
+        headings: [&str; N],
+        rows: &[[Cell<'_>; N]],
+    ) -> io::Result<()> {
+        let mut widths = headings.map(measure_text_width);
+        for row in rows {
+            for (width, cell) in widths.iter_mut().zip(row) {
+                *width = (*width).max(measure_text_width(&cell.text));
+            }
+        }
+        if self.fits(&widths) {
+            let header = headings.map(Cell::label);
+            self.frame(out, &widths, Some(&header), rows)
+        } else {
+            for (index, row) in rows.iter().enumerate() {
+                if index > 0 {
+                    writeln!(out)?;
+                }
+                for (heading, cell) in headings.iter().zip(row) {
+                    writeln!(
+                        out,
+                        "{}: {}",
+                        self.label(heading),
+                        cell.styled(self.use_color)
+                    )?;
+                }
+            }
+            Ok(())
+        }
+    }
+
+    fn fits(self, widths: &[usize]) -> bool {
+        self.width
+            .is_none_or(|width| width > widths.iter().map(|width| width + 3).sum::<usize>())
+    }
+
+    fn frame<const N: usize>(
+        self,
+        out: &mut impl Write,
+        widths: &[usize; N],
+        header: Option<&[Cell<'_>; N]>,
+        rows: &[[Cell<'_>; N]],
+    ) -> io::Result<()> {
+        let border = Style::new().fg(ACCENT);
+        let segments: Vec<_> = widths.iter().map(|width| "─".repeat(width + 2)).collect();
+        let line = |left, junction, right| {
+            border
+                .apply_to(format!("{left}{}{right}", segments.join(junction)))
+                .force_styling(self.use_color)
+        };
+        writeln!(out, "{}", line("╭", "┬", "╮"))?;
+        if let Some(header) = header {
+            self.row(out, header, widths, &border)?;
+            writeln!(out, "{}", line("├", "┼", "┤"))?;
+        }
+        for row in rows {
+            self.row(out, row, widths, &border)?;
+        }
+        writeln!(out, "{}", line("╰", "┴", "╯"))
+    }
+
+    fn row<const N: usize>(
+        self,
+        out: &mut impl Write,
+        cells: &[Cell<'_>; N],
+        widths: &[usize; N],
+        border: &Style,
+    ) -> io::Result<()> {
+        let separator = border.apply_to("│").force_styling(self.use_color);
+        write!(out, "{separator}")?;
+        for (cell, &width) in cells.iter().zip(widths) {
+            let padding = width - measure_text_width(&cell.text);
+            let (left, right) = if cell.right_align {
+                (padding, 0)
+            } else {
+                (0, padding)
+            };
+            write!(
+                out,
+                " {:left$}{}{:right$} {separator}",
+                "",
+                cell.styled(self.use_color),
+                ""
+            )?;
+        }
+        writeln!(out)
+    }
+}
+
+fn label_style() -> Style {
+    Style::new().fg(ACCENT).bold()
+}
+
+struct Cell<'a> {
+    text: Cow<'a, str>,
+    style: Style,
+    right_align: bool,
+}
+
+impl<'a> Cell<'a> {
+    fn plain(text: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            text: text.into(),
+            style: Style::new(),
+            right_align: false,
+        }
+    }
+
+    fn label(text: impl Into<Cow<'a, str>>) -> Self {
+        Self {
+            style: label_style(),
+            ..Self::plain(text)
+        }
+    }
+
+    fn number(text: impl Into<Cow<'a, str>>, color: Color) -> Self {
+        Self {
+            style: Style::new().fg(color),
+            right_align: true,
+            ..Self::plain(text)
+        }
+    }
+
+    fn styled(&self, use_color: bool) -> console::StyledObject<&str> {
+        self.style
+            .apply_to(self.text.as_ref())
+            .force_styling(use_color)
+    }
 }
 
 fn count(value: u64) -> String {
@@ -298,6 +593,14 @@ fn group_digits(digits: &str) -> String {
         grouped.push(char::from(digit));
     }
     grouped
+}
+
+fn format_elapsed(seconds: f64) -> String {
+    if seconds < 1.0 {
+        format!("{:.2}ms", seconds * 1000.0)
+    } else {
+        format!("{seconds:.2}s")
+    }
 }
 
 fn rate(rows: u64, seconds: f64) -> String {
@@ -341,31 +644,114 @@ mod tests {
             Metric::new("Read", count(281_664)),
             Metric::new("Kept", count(281_657)),
         ];
-        let draw = |width, color| -> io::Result<String> {
+        let draw = |width, use_color| -> io::Result<String> {
             let mut bytes = Vec::new();
-            render(
+            render_summary(
                 &mut bytes,
                 "Exact dedup",
                 &metrics,
                 Path::new("runs/example"),
                 "documents.parquet",
-                width,
-                color,
+                Layout { width, use_color },
+                None,
             )?;
             Ok(String::from_utf8(bytes).unwrap())
         };
         let table = draw(Some(80), false)?;
         assert_eq!(
             table,
-            "Exact dedup\n╭─────────┬─────────╮\n│ Read    │ Kept    │\n├─────────┼─────────┤\n│ 281,664 │ 281,657 │\n╰─────────┴─────────╯\nRun: runs/example\nFiles: documents.parquet\n"
+            "Exact dedup\n╭──────┬─────────╮\n│ Read │ 281,664 │\n│ Kept │ 281,657 │\n╰──────┴─────────╯\nRun: runs/example\nFiles: documents.parquet\n"
         );
         let colored = draw(Some(80), true)?;
         assert!(colored.contains('\u{1b}'));
         assert_eq!(console::strip_ansi_codes(&colored), table);
-        let plain = draw(None, false)?;
-        assert_eq!(draw(Some(20), false)?, plain);
-        assert!(plain.contains("Read: 281,664"));
-        assert!(!plain.contains('\u{1b}'));
+        assert_eq!(draw(None, false)?, table);
+        // This record needs exactly 18 columns: 17 stacks, 18 boxes.
+        let plain = draw(Some(17), false)?;
+        assert_eq!(
+            plain,
+            "Exact dedup\nRead: 281,664\nKept: 281,657\nRun: runs/example\nFiles: documents.parquet\n"
+        );
+        assert_eq!(draw(Some(18), false)?, table);
+        let mut bytes = Vec::new();
+        render_summary(
+            &mut bytes,
+            "Exact dedup",
+            &metrics,
+            Path::new("runs/example"),
+            "documents.parquet",
+            Layout {
+                width: Some(80),
+                use_color: false,
+            },
+            Some(0.0342),
+        )?;
+        let cached = String::from_utf8(bytes).unwrap();
+        assert!(
+            cached.starts_with("Exact dedup\nCached (34.20ms)\n"),
+            "{cached}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn narrow_and_wide_headed_tables_keep_their_columns_aligned() -> io::Result<()> {
+        use galactus_core::RuleCounts;
+
+        let funnel = [RuleCounts {
+            rule_id: std::borrow::Cow::Borrowed("dup-line-frac-v1"),
+            input: 3,
+            dropped: 1,
+            remaining: 2,
+        }];
+        let draw = |width| -> io::Result<String> {
+            let mut bytes = Vec::new();
+            render_funnel(
+                &mut bytes,
+                Layout {
+                    width: Some(width),
+                    use_color: false,
+                },
+                &funnel,
+            )?;
+            Ok(String::from_utf8(bytes).unwrap())
+        };
+        // This table needs exactly 54 columns: 53 stacks, 54 boxes.
+        assert_eq!(
+            draw(54)?,
+            "╭───┬──────────────────┬───────┬─────────┬───────────╮\n\
+             │ # │ Rule             │ Input │ Dropped │ Remaining │\n\
+             ├───┼──────────────────┼───────┼─────────┼───────────┤\n\
+             │ 0 │ dup-line-frac-v1 │     3 │       1 │         2 │\n\
+             ╰───┴──────────────────┴───────┴─────────┴───────────╯\n"
+        );
+        assert_eq!(
+            draw(53)?,
+            "#: 0\nRule: dup-line-frac-v1\nInput: 3\nDropped: 1\nRemaining: 2\n"
+        );
+
+        // CJK labels occupy two columns each; padding must use display width.
+        let mut bytes = Vec::new();
+        let metrics = [
+            Metric::new("読み込み", "1".to_owned()),
+            Metric::new("Read", "22".to_owned()),
+        ];
+        Layout {
+            width: Some(80),
+            use_color: false,
+        }
+        .record(
+            &mut bytes,
+            &[
+                [Cell::label(metrics[0].label), Cell::number("1", ACCENT)],
+                [Cell::label(metrics[1].label), Cell::number("22", ACCENT)],
+            ],
+        )?;
+        let drawn = String::from_utf8(bytes).unwrap();
+        assert!(
+            drawn.starts_with("╭──────────┬────╮\n│ 読み込み │  1 │\n"),
+            "{drawn}"
+        );
         Ok(())
     }
 

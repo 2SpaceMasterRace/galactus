@@ -26,7 +26,7 @@ pre-commit run
 - **During PR review:** Run the checks in CI on a clean checkout. Make snapshot diffs and property-test failures easy to find. Review intentional snapshot changes in the PR diff; CI never accepts them automatically.
 - **After merge or on demand:** Run Miri and Kani outside the default PR checks. Enable Kani once there is a harness, a Rust function that describes the property to verify and the bounds to check. The first candidate is packer placement: accepting a document never exceeds the remaining capacity, and rejecting it leaves the bin unchanged.
 - **On a schedule or on demand:** Run longer fuzz campaigns. Save minimized failing inputs so failures can be replayed locally.
-- **At release:** The Rust crates are private; the native extension ships with the [Python distribution](../python/python.md#python-distribution). The manual distribution workflow owns release tags while Release Please is disabled.
+- **At release:** Release Please maintains a version-bump PR (workspace `Cargo.toml`/`Cargo.lock`, inter-crate dependency versions, `pyproject.toml`, and `uv.lock`). Merging it creates the GitHub Release, which triggers the Rust release workflow: it publishes `galactus-kernels`, `galactus-core`, and `galactus-cli` to crates.io in order (needs the `CARGO_REGISTRY_TOKEN` secret), builds prebuilt `galactus` binaries for Linux/macOS/Windows, and attaches them plus `install.sh` to the release. The native extension also ships with the [Python distribution](../python/python.md#python-distribution).
 
 CI failures should say how to reproduce them locally. For a normal check, show the command; for a property or fuzz failure, include the seed or minimized input.
 

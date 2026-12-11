@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use arrow_array::builder::{BooleanBuilder, StringBuilder};
 use arrow_array::{Array, RecordBatch, StringArray};
 use arrow_schema::{DataType, Schema};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use xxhash_rust::xxh3::xxh3_128;
 
 use crate::document_run::{DocumentRun, decision_fields, strings};
@@ -36,7 +36,7 @@ impl Default for UrlOptions {
 }
 
 /// Counts after each processed batch.
-#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 pub struct UrlProgress {
     /// Rows in the input artifact.
     pub rows_total: u64,
@@ -59,7 +59,7 @@ impl Rows for UrlProgress {
 }
 
 /// Counts, output sizes and time for a completed URL dedup run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct UrlStats {
     /// Final counts.
     #[serde(flatten)]
@@ -74,6 +74,9 @@ pub struct UrlStats {
     pub decisions_bytes: u64,
     /// Time through syncing both Parquet files.
     pub elapsed_seconds: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 #[derive(Serialize)]
@@ -118,6 +121,36 @@ pub fn url_dedup(
 ) -> Result<(PathBuf, UrlStats)> {
     let start = Instant::now();
     let input = DocumentRun::open(input)?;
+    // Served from the result cache when this input and options ran before.
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "url",
+                "1",
+                &crate::cache::documents_fingerprint(&input.path)?,
+                &crate::cache::canonical_options(&options, &["batch_rows"]),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<UrlStats>(root, key)
+    {
+        stats.cached = true;
+        stats.elapsed_seconds = start.elapsed().as_secs_f64();
+        crate::cache::record(
+            root,
+            "url",
+            key,
+            true,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+        on_progress(stats.rows);
+        return Ok((path, stats));
+    }
     let (reader, schema) = input.reader(options.batch_rows, &["url", "doc_id"])?;
     let dated = match schema.index_of("date") {
         Ok(index) => {
@@ -247,6 +280,7 @@ pub fn url_dedup(
         documents_bytes: written.documents_bytes,
         decisions_bytes: written.decisions_bytes,
         elapsed_seconds: start.elapsed().as_secs_f64(),
+        cached: false,
     };
     let path = written.output.path().to_owned();
     written.output.publish(
@@ -261,6 +295,18 @@ pub fn url_dedup(
             options,
         },
     )?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key) {
+        let _ = crate::cache::store(root, key, "url", &path);
+        crate::cache::record(
+            root,
+            "url",
+            key,
+            false,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+    }
     Ok((path, stats))
 }
 

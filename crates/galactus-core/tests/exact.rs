@@ -1,4 +1,5 @@
 //! Exercise exact dedup with representatives in earlier Parquet row groups.
+mod common;
 
 use std::fs::{self, File};
 use std::num::NonZeroUsize;
@@ -14,6 +15,7 @@ use parquet::file::properties::WriterProperties;
 use serde_json::json;
 
 fn write_input(input: &Path) -> Result<()> {
+    common::disable_cache();
     fs::create_dir(input)?;
     let text = ["ø", "unique", "", "same", "same", "ø", "Same", ""];
     let columns: [(&str, ArrayRef); 2] = [

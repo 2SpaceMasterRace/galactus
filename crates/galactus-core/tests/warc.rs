@@ -1,4 +1,5 @@
 //! Ingest Common Crawl WET and WARC files through the public entry point.
+mod common;
 
 use std::fs::{self, File};
 use std::io::Write;
@@ -18,6 +19,7 @@ type Rec<'a> = (&'a str, Option<&'a str>, &'a str, &'a [u8]);
 
 /// Write records as Common Crawl does: one gzip member per record.
 fn write_warc(path: &Path, records: &[Rec]) -> Result<()> {
+    common::disable_cache();
     let mut file = File::create(path)?;
     for (index, (kind, uri, extra, block)) in records.iter().enumerate() {
         let mut gz = GzEncoder::new(Vec::new(), Compression::fast());

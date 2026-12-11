@@ -5,7 +5,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Result;
-use arrow_array::{ArrayRef, Float64Array, Int64Array, RecordBatch, StringArray, UInt64Array};
+use arrow_array::{
+    ArrayRef, Float64Array, Int64Array, ListArray, RecordBatch, StringArray, StructArray,
+    UInt64Array,
+};
 use assert_cmd::Command;
 use assert_cmd::cargo::cargo_bin_cmd;
 use parquet::arrow::ArrowWriter;
@@ -40,10 +43,222 @@ fn write_shard(path: &Path, text: [&str; 3]) -> Result<()> {
     Ok(())
 }
 
-fn ingest(input: &Path, output: &Path) -> Command {
+/// Default test command: isolated from any developer result cache.
+fn galactus_cmd() -> Command {
     let mut command = cargo_bin_cmd!("galactus");
+    command.env("GALACTUS_NO_CACHE", "1");
+    command.env_remove("GALACTUS_CACHE_DIR");
+    command
+}
+
+fn ingest(input: &Path, output: &Path) -> Command {
+    let mut command = galactus_cmd();
     command.arg("ingest").arg(input).arg("--output").arg(output);
     command
+}
+
+fn check_table_row(stdout: &str, expected: &[&str]) {
+    assert!(
+        stdout.lines().any(|line| {
+            line.strip_prefix('│')
+                .and_then(|row| row.strip_suffix('│'))
+                .is_some_and(|row| row.split('│').map(str::trim).eq(expected.iter().copied()))
+        }),
+        "expected the table row {expected:?} in:\n{stdout}"
+    );
+}
+
+fn check_metrics(stdout: &str, expected: &[(&str, &str)]) {
+    for &(label, value) in expected {
+        check_table_row(stdout, &[label, value]);
+    }
+}
+
+fn write_text_run(input: &Path, texts: &[Option<&str>]) -> Result<()> {
+    fs::create_dir(input)?;
+    let columns: [(&str, ArrayRef); 2] = [
+        (
+            "doc_id",
+            Arc::new(StringArray::from_iter_values(
+                (0..texts.len()).map(|row| format!("source-{row}")),
+            )),
+        ),
+        ("text", Arc::new(StringArray::from(texts.to_vec()))),
+    ];
+    let batch = RecordBatch::try_from_iter(columns)?;
+    let mut writer = ArrowWriter::try_new(
+        File::create(input.join("documents.parquet"))?,
+        batch.schema(),
+        None,
+    )?;
+    writer.write(&batch)?;
+    writer.close()?;
+    fs::write(
+        input.join("manifest.json"),
+        serde_json::to_vec(&json!({
+            "schema_version": 1, "documents": "documents.parquet", "rows": texts.len(),
+        }))?,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn filters_source_code_with_only_the_selected_rule() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let destination = temp.path().join("filtered");
+    let retained = "fn main() {\n    println!(\"héllo\");\n}";
+    write_text_run(
+        &input,
+        &[Some(retained), Some("# export\n# export"), Some("x = 1")],
+    )?;
+
+    let assertion = galactus_cmd()
+        .arg("filter")
+        .arg(&input)
+        .arg(&destination)
+        .args(["--rules", "dup-line-frac-v1", "--audit"])
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assertion.get_output().stdout)?;
+    check_metrics(stdout, &[("Read", "3"), ("Kept", "2"), ("Dropped", "1")]);
+    check_table_row(stdout, &["#", "Rule", "Input", "Dropped", "Remaining"]);
+    check_table_row(stdout, &["0", "dup-line-frac-v1", "3", "1", "2"]);
+    assert!(stdout.contains("├───┼"), "{stdout}");
+    assert!(!stdout.contains('\u{1b}'), "{stdout}");
+    let output = fs::read_dir(destination)?.next().unwrap()?.path();
+    let read = |name: &str| -> Result<RecordBatch> {
+        let file = File::open(output.join(name))?;
+        Ok(ParquetRecordBatchReaderBuilder::try_new(file)?
+            .build()?
+            .next()
+            .unwrap()?)
+    };
+    let documents = read("documents.parquet")?;
+    let decisions = read("decisions.parquet")?;
+    assert_eq!(documents.num_rows(), 2);
+    let texts = documents.column_by_name("text").unwrap();
+    let texts = texts.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(
+        texts.iter().collect::<Vec<_>>(),
+        [Some(retained), Some("x = 1")]
+    );
+    let reasons = decisions.column_by_name("reason").unwrap();
+    let reasons = reasons.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(
+        reasons.iter().collect::<Vec<_>>(),
+        [None, Some("dup-line-frac-v1"), None]
+    );
+    let scores = decisions.column_by_name("rule_scores").unwrap();
+    let scores = scores.as_any().downcast_ref::<ListArray>().unwrap();
+    let scores = scores.value(1);
+    let scores = scores.as_any().downcast_ref::<StructArray>().unwrap();
+    let measured = ["numerator", "denominator"].map(|name| {
+        scores
+            .column_by_name(name)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<UInt64Array>()
+            .unwrap()
+            .value(0)
+    });
+    assert_eq!(
+        measured,
+        [1, 2],
+        "one of the duplicate source's two lines repeats"
+    );
+    let stats: Value = serde_json::from_slice(&fs::read(output.join("stats.json"))?)?;
+    assert_eq!(stats["funnel"][0]["dropped"], 1);
+    assert_eq!(stats["funnel"][0]["remaining"], 2);
+    Ok(())
+}
+
+#[test]
+fn quality_filter_does_not_publish_after_a_later_batch_fails() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let destination = temp.path().join("filtered");
+    write_text_run(&input, &[Some("x = 1"), None])?;
+    let assertion = galactus_cmd()
+        .arg("filter")
+        .arg(&input)
+        .arg(&destination)
+        .args(["--rules", "dup-line-frac-v1", "--batch-rows", "1"])
+        .assert()
+        .code(1);
+    let stderr = std::str::from_utf8(&assertion.get_output().stderr)?;
+    assert!(stderr.contains("null text at document row 1"), "{stderr}");
+    let output = fs::read_dir(destination)?.next().unwrap()?.path();
+    assert!(
+        output.join("documents.parquet").is_file(),
+        "writing had started"
+    );
+    assert!(
+        !output.join("manifest.json").exists(),
+        "failed run was published"
+    );
+    let events = fs::read_to_string(output.join("events.jsonl"))?;
+    assert!(events.contains("stage_failed"), "{events}");
+    assert!(!events.contains("stage_finished"), "{events}");
+    Ok(())
+}
+
+#[test]
+fn filter_reuses_cached_result_across_destinations() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let input = temp.path().join("input");
+    let cache = temp.path().join("cache");
+    write_text_run(&input, &[Some("x = 1"), Some("# export\n# export")])?;
+    let run_filter = |destination: &Path, extra: &[&str]| -> Result<String> {
+        let assert = cargo_bin_cmd!("galactus")
+            .arg("filter")
+            .arg(&input)
+            .arg(destination)
+            .args(["--rules", "dup-line-frac-v1"])
+            .args(extra)
+            .env("GALACTUS_CACHE_DIR", &cache)
+            .env_remove("GALACTUS_NO_CACHE")
+            .assert()
+            .success();
+        Ok(String::from_utf8(assert.get_output().stdout.clone())?)
+    };
+
+    let first = temp.path().join("first");
+    let stdout = run_filter(&first, &[])?;
+    check_table_row(&stdout, &["Cache", "miss"]);
+    assert_eq!(fs::read_dir(&first)?.count(), 1);
+
+    let second = temp.path().join("second");
+    let stdout = run_filter(&second, &[])?;
+    check_table_row(&stdout, &["Cache", "hit"]);
+    assert!(!second.exists(), "a hit creates nothing at the destination");
+
+    let third = temp.path().join("third");
+    let stdout = run_filter(&third, &["--no-cache"])?;
+    check_table_row(&stdout, &["Cache", "miss"]);
+    assert_eq!(fs::read_dir(&third)?.count(), 1);
+
+    let assert = cargo_bin_cmd!("galactus")
+        .arg("cache")
+        .arg("list")
+        .env("GALACTUS_CACHE_DIR", &cache)
+        .env_remove("GALACTUS_NO_CACHE")
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    assert!(stdout.contains("Result cache"), "{stdout}");
+    assert!(stdout.contains("filter"), "{stdout}");
+    assert!(cache.join("history.jsonl").is_file());
+
+    let assert = cargo_bin_cmd!("galactus")
+        .args(["cache", "prune", "--max-mib", "0"])
+        .env("GALACTUS_CACHE_DIR", &cache)
+        .env_remove("GALACTUS_NO_CACHE")
+        .assert()
+        .success();
+    let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
+    check_table_row(stdout, &["Removed", "1"]);
+    Ok(())
 }
 
 #[test]
@@ -59,7 +274,7 @@ fn ingests_the_requested_prefix() -> Result<()> {
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(stdout.contains("Read: 2"), "{stdout}");
+    check_metrics(stdout, &[("Read", "2")]);
     assert!(!stdout.contains('\u{1b}'), "{stdout}");
 
     let manifest: Value = serde_json::from_slice(&fs::read(output.join("manifest.json"))?)?;
@@ -135,7 +350,7 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
     fs::create_dir(&parent)?;
 
     for _ in 0..2 {
-        let assert = cargo_bin_cmd!("galactus")
+        let assert = galactus_cmd()
             .arg("ingest")
             .arg(&first)
             .arg(&second)
@@ -144,7 +359,7 @@ fn ingests_multiple_inputs_in_order_into_fresh_runs() -> Result<()> {
             .assert()
             .success();
         let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-        assert!(stdout.contains("Read: 4"), "{stdout}");
+        check_metrics(stdout, &[("Read", "4")]);
     }
 
     let runs = fs::read_dir(&parent)?.collect::<std::io::Result<Vec<_>>>()?;
@@ -191,14 +406,17 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
     write_shard(&input, ["repeat", "Repeat", "repeat"])?;
     ingest(&input, &ingested).assert().success();
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "exact"])
         .arg(&ingested)
         .arg(&completed)
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
+    check_metrics(
+        stdout,
+        &[("Read", "3"), ("Kept", "2"), ("Dropped", "1 (33.3333%)")],
+    );
     let run = fs::read_dir(&completed)?
         .next()
         .expect("one dedup run")?
@@ -207,7 +425,7 @@ fn dedup_exact_accepts_an_ingest_run_and_does_not_publish_on_capacity_error() ->
     assert_eq!(manifest["rows"], json!(2));
     assert_eq!(manifest["decisions"], json!("decisions.parquet"));
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "exact"])
         .arg(&ingested)
         .arg(&failed)
@@ -235,7 +453,7 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
 
     let dedup = |method: &str, out: &str, flags: &[&str]| -> Result<(String, Value)> {
         let completed = temp.path().join(out);
-        let assert = cargo_bin_cmd!("galactus")
+        let assert = galactus_cmd()
             .args(["dedup", method])
             .arg(&ingested)
             .arg(&completed)
@@ -253,29 +471,48 @@ fn dedup_bloom_url_and_lines_publish_runs_and_reject_a_zero_filter() -> Result<(
         "bloom",
         &["--filter-mib", "1", "--count-false-positives"],
     )?;
-    assert!(stdout.contains("Read: 3\nKept: 2\nDropped: 1"), "{stdout}");
-    assert!(stdout.contains("Measured FP: 0.0000% (0)"), "{stdout}");
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "2"),
+            ("Dropped", "1"),
+            ("Measured FP", "0.0000% (0)"),
+        ],
+    );
     assert_eq!(
         (&manifest["operation"], &manifest["rows"]),
         (&json!("bloom"), &json!(2))
     );
 
     let (stdout, manifest) = dedup("lines", "lines", &["--max-repeats", "2"])?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 3\nDropped: 0\nEdited: 3\nLines: 6\nLines removed: 3"),
-        "{stdout}"
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "3"),
+            ("Dropped", "0"),
+            ("Edited", "3"),
+            ("Lines", "6"),
+            ("Lines removed", "3"),
+        ],
     );
     assert_eq!(manifest["options"]["max_repeats"], json!(2));
 
     // Every fixture row shares one URL and date: the first copy stays.
     let (stdout, manifest) = dedup("url", "url", &[])?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 1\nDropped: 2\nURLs: 1"),
-        "{stdout}"
+    check_metrics(
+        &stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "1"),
+            ("Dropped", "2"),
+            ("URLs", "1"),
+        ],
     );
     assert_eq!(manifest["operation"], json!("url"));
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "bloom"])
         .arg(&ingested)
         .arg(temp.path().join("never"))
@@ -300,7 +537,7 @@ fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<(
     write_shard(&input, ["intro\nfooter", "body\nfooter", "Intro, footer!"])?;
     ingest(&input, &ingested).assert().success();
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "minhash"])
         .arg(&ingested)
         .arg(&completed)
@@ -315,16 +552,21 @@ fn dedup_minhash_keeps_the_smallest_id_and_rejects_a_bad_threshold() -> Result<(
         .assert()
         .success();
     let stdout = std::str::from_utf8(&assert.get_output().stdout)?;
-    assert!(
-        stdout.contains("Read: 3\nKept: 2\nDropped: 1\nClusters: 1"),
-        "{stdout}"
+    check_metrics(
+        stdout,
+        &[
+            ("Read", "3"),
+            ("Kept", "2"),
+            ("Dropped", "1"),
+            ("Clusters", "1"),
+        ],
     );
     let run = fs::read_dir(&completed)?.next().expect("one run")?.path();
     let manifest: Value = serde_json::from_slice(&fs::read(run.join("manifest.json"))?)?;
     assert_eq!(manifest["pairs"], json!("pairs.parquet"));
     assert!(run.join("pairs.parquet").exists());
 
-    let assert = cargo_bin_cmd!("galactus")
+    let assert = galactus_cmd()
         .args(["dedup", "minhash"])
         .arg(&ingested)
         .arg(temp.path().join("never"))

@@ -11,7 +11,7 @@ use arrow_schema::{DataType, Field, Schema};
 use galactus_kernels::{ExactIndex, Observation};
 use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ParquetRecordBatchReaderBuilder};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::document_run::{DocumentRun, strings};
 use crate::filter_stage::{Classified, FilterStage, Rows, document_text};
@@ -39,7 +39,7 @@ impl Default for ExactOptions {
 }
 
 /// Counts after each processed batch.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 pub struct ExactProgress {
     /// Rows in the input artifact.
     pub rows_total: u64,
@@ -62,7 +62,7 @@ impl Rows for ExactProgress {
 }
 
 /// Counts, output sizes and elapsed time for a completed exact dedup run.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ExactStats {
     /// Final row counts.
     #[serde(flatten)]
@@ -73,6 +73,9 @@ pub struct ExactStats {
     pub decisions_bytes: u64,
     /// Time from opening the committed input through syncing the Parquet files.
     pub elapsed_seconds: f64,
+    /// True when this result was served from the cache without recomputing.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 #[derive(Serialize)]
@@ -110,6 +113,36 @@ pub fn exact_dedup(
     );
     let start = Instant::now();
     let input = DocumentRun::open(input)?;
+    // Served from the result cache when this input and options ran before.
+    let cache_root = crate::cache::root();
+    let cache_key = cache_root
+        .as_ref()
+        .map(|_| {
+            Ok::<_, anyhow::Error>(crate::cache::fingerprint(&[
+                "exact",
+                "1",
+                &crate::cache::documents_fingerprint(&input.path)?,
+                &options.max_entries.get().to_string(),
+            ]))
+        })
+        .transpose()?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key)
+        && let Some((path, mut stats)) = crate::cache::hit_as::<ExactStats>(root, key)
+    {
+        stats.cached = true;
+        stats.elapsed_seconds = start.elapsed().as_secs_f64();
+        crate::cache::record(
+            root,
+            "exact",
+            key,
+            true,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+        on_progress(stats.rows);
+        return Ok((path, stats));
+    }
     let mut representatives = Representatives::new(input.documents()?)
         .with_context(|| format!("open document reader for {}", input.path.display()))?;
     input.check_rows(representatives.row_ends.last().copied().unwrap_or(0))?;
@@ -206,6 +239,7 @@ pub fn exact_dedup(
         documents_bytes: written.documents_bytes,
         decisions_bytes: written.decisions_bytes,
         elapsed_seconds: start.elapsed().as_secs_f64(),
+        cached: false,
     };
     let output = written.output;
     let path = output.path().to_owned();
@@ -221,6 +255,18 @@ pub fn exact_dedup(
             max_entries: options.max_entries.get(),
         },
     )?;
+    if let (Some(root), Some(key)) = (&cache_root, &cache_key) {
+        let _ = crate::cache::store(root, key, "exact", &path);
+        crate::cache::record(
+            root,
+            "exact",
+            key,
+            false,
+            &input.path.display().to_string(),
+            &path,
+            stats.elapsed_seconds,
+        );
+    }
     Ok((path, stats))
 }
 

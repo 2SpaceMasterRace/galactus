@@ -29,9 +29,20 @@ pub(crate) fn text(text: &str) -> Row<'_> {
     }
 }
 
+/// Keep stage tests deterministic: the result cache is exercised only where
+/// a test opts in by clearing this variable itself.
+pub(crate) fn disable_cache() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        // SAFETY: runs once before any stage spawns worker threads.
+        unsafe { std::env::set_var("GALACTUS_NO_CACHE", "1") };
+    });
+}
+
 /// Write `rows` as a completed run with two-row row groups, so repeats land
 /// in different row groups and batches.
 pub(crate) fn write_run(dir: &Path, rows: &[Row]) -> Result<()> {
+    disable_cache();
     fs::create_dir(dir)?;
     let columns: [(&str, ArrayRef); 4] = [
         (

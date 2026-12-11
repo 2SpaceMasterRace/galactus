@@ -10,8 +10,7 @@ permissions: {}
 jobs:
   release-please:
     name: Maintain release PR and changelog
-    # Enable when there is a Galactus artifact to distribute.
-    if: github.ref == 'refs/heads/main' && vars.RELEASE_AUTOMATION_ENABLED == 'true'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
