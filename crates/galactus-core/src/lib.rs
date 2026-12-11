@@ -4,6 +4,7 @@
 
 mod document_run;
 mod exact;
+mod filter_stage;
 mod ingest;
 mod output;
 

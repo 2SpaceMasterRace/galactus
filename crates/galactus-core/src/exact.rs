@@ -8,15 +8,15 @@ use anyhow::{Context, Result, bail, ensure};
 use arrow_array::builder::{BooleanBuilder, StringBuilder};
 use arrow_array::{Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
-use arrow_select::filter::filter_record_batch;
 use galactus_kernels::{ExactIndex, Observation};
 use parquet::arrow::ProjectionMask;
 use parquet::arrow::arrow_reader::{ArrowReaderMetadata, ParquetRecordBatchReaderBuilder};
 use serde::Serialize;
 
 use crate::document_run::{DocumentRun, strings};
-use crate::ingest::{MAX_BATCH_ROWS, MAX_DECODED_BATCH_BYTES, MAX_TEXT_BYTES, PROGRESS_ROWS};
-use crate::output::{DECISIONS, DOCUMENTS, Event, RunOutput, finish_parquet};
+use crate::filter_stage::{Classified, FilterStage, Rows, document_text};
+use crate::ingest::MAX_BATCH_ROWS;
+use crate::output::{DECISIONS, DOCUMENTS};
 
 const STAGE: &str = "dedup";
 
@@ -49,6 +49,16 @@ pub struct ExactProgress {
     pub rows_kept: u64,
     /// Rows dropped so far.
     pub rows_dropped: u64,
+}
+
+impl Rows for ExactProgress {
+    fn read(&self) -> u64 {
+        self.rows_read
+    }
+
+    fn total(&self) -> u64 {
+        self.rows_total
+    }
 }
 
 /// Counts, output sizes and elapsed time for a completed exact dedup run.
@@ -120,46 +130,33 @@ pub fn exact_dedup(
         Field::new("reason", DataType::Utf8, true),
         Field::new("representative_doc_id", DataType::Utf8, true),
     ]));
-    let mut output = RunOutput::create_in(destination)?;
     let mut rows = ExactProgress {
         rows_total: input.rows,
         rows_read: 0,
         rows_kept: 0,
         rows_dropped: 0,
     };
-    output.event(STAGE, start, Event::Started(rows))?;
-    on_progress(rows);
-    let result = (|| {
-        let mut documents = output.writer(DOCUMENTS, schema)?;
-        let mut decisions = output.writer(DECISIONS, decision_schema.clone())?;
-        let mut index = ExactIndex::new(options.max_entries.get());
-        let mut last_event_rows = 0;
-
-        for batch in &mut reader {
+    let mut index = ExactIndex::new(options.max_entries.get());
+    let stage = FilterStage {
+        name: STAGE,
+        destination,
+        start,
+        documents: schema,
+        decisions: decision_schema.clone(),
+    };
+    let written = stage.run(
+        &mut reader,
+        &mut rows,
+        |batch, rows| {
             let first_row = rows.rows_read;
-            let batch = batch.with_context(|| format!("read document row {first_row}"))?;
-            ensure!(
-                batch.get_array_memory_size() <= MAX_DECODED_BATCH_BYTES,
-                "decoded batch exceeds {MAX_DECODED_BATCH_BYTES} bytes; reduce --batch-rows"
-            );
             let text = strings(&batch, "text")?;
             let doc_ids = strings(&batch, "doc_id")?;
             let mut kept = BooleanBuilder::with_capacity(batch.num_rows());
             let mut reasons = StringBuilder::new();
             let mut kept_ids = StringBuilder::new();
-            let mut kept_in_batch = 0;
-
-            for (row, text) in text.iter().enumerate() {
+            for row in 0..batch.num_rows() {
                 let position = first_row + row as u64;
-                let text = text.with_context(|| format!("null text at document row {position}"))?;
-                ensure!(
-                    text.len() <= MAX_TEXT_BYTES,
-                    "text at document row {position} exceeds {MAX_TEXT_BYTES} bytes"
-                );
-                ensure!(
-                    !doc_ids.is_null(row),
-                    "null doc_id at document row {position}"
-                );
+                let text = document_text(text, doc_ids, row, position)?;
                 let found = index.observe(text.as_bytes(), position, |previous| {
                     representatives.find(previous, first_row, &batch, text)
                 })?;
@@ -168,7 +165,6 @@ pub fn exact_dedup(
                         kept.append_value(true);
                         reasons.append_null();
                         kept_ids.append_null();
-                        kept_in_batch += 1;
                     }
                     Observation::Duplicate(doc_id) => {
                         kept.append_value(false);
@@ -181,70 +177,37 @@ pub fn exact_dedup(
                     ),
                 }
             }
-
-            let kept = Arc::new(kept.finish());
-            let decision_batch = RecordBatch::try_new(
+            let keep = kept.finish();
+            let decisions = RecordBatch::try_new(
                 decision_schema.clone(),
                 vec![
                     batch
                         .column_by_name("doc_id")
                         .context("missing doc_id column")?
                         .clone(),
-                    kept.clone(),
+                    Arc::new(keep.clone()),
                     Arc::new(reasons.finish()),
                     Arc::new(kept_ids.finish()),
                 ],
             )?;
-            if kept_in_batch == batch.num_rows() {
-                documents
-                    .write(&batch)
-                    .context("write retained documents")?;
-            } else if kept_in_batch > 0 {
-                let surviving =
-                    filter_record_batch(&batch, &kept).context("select retained documents")?;
-                documents
-                    .write(&surviving)
-                    .context("write retained documents")?;
-            }
-            decisions
-                .write(&decision_batch)
-                .context("write exact dedup decisions")?;
             rows.rows_read += batch.num_rows() as u64;
-            rows.rows_kept += kept_in_batch as u64;
+            rows.rows_kept += keep.true_count() as u64;
             rows.rows_dropped = rows.rows_read - rows.rows_kept;
-            on_progress(rows);
-            if rows.rows_read - last_event_rows >= PROGRESS_ROWS {
-                output.event(STAGE, start, Event::Progress(rows))?;
-                last_event_rows = rows.rows_read;
-            }
-        }
-        ensure!(
-            rows.rows_read == rows.rows_total,
-            "expected {} document rows, read {}",
-            rows.rows_total,
-            rows.rows_read
-        );
-        Ok(ExactStats {
-            rows,
-            documents_bytes: finish_parquet(documents, DOCUMENTS)?,
-            decisions_bytes: finish_parquet(decisions, DECISIONS)?,
-            elapsed_seconds: start.elapsed().as_secs_f64(),
-        })
-    })();
-    let stats = match result {
-        Ok(stats) => stats,
-        Err(error) => {
-            let _ = output.event(
-                STAGE,
-                start,
-                Event::<ExactProgress>::Failed {
-                    message: format!("{error:#}"),
-                },
-            );
-            return Err(error);
-        }
+            Ok(Classified {
+                documents: batch,
+                keep,
+                decisions,
+            })
+        },
+        &mut on_progress,
+    )?;
+    let stats = ExactStats {
+        rows,
+        documents_bytes: written.documents_bytes,
+        decisions_bytes: written.decisions_bytes,
+        elapsed_seconds: start.elapsed().as_secs_f64(),
     };
-    output.event(STAGE, start, Event::Finished(rows))?;
+    let output = written.output;
     let path = output.path().to_owned();
     output.publish(
         &stats,
