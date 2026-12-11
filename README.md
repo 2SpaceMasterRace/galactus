@@ -7,6 +7,10 @@ You write a pipeline once and run it anywhere: on a laptop, on a Slurm cluster o
 > [!NOTE]
 > Galactus is in alpha. The local Python reference pipeline and dashboard foundation are available. The Rust fast paths, distributed executors and S3 support are planned.
 
+[![crates.io](https://img.shields.io/crates/v/galactus-cli.svg)](https://crates.io/crates/galactus-cli)
+[![GitHub release](https://img.shields.io/github/v/release/2SpaceMasterRace/galactus.svg)](https://github.com/2SpaceMasterRace/galactus/releases)
+[![Packaging status](https://repology.org/badge/latest-versions/galactus-cli.svg)](https://repology.org/project/galactus-cli/versions)
+
 ## Table of contents
 
 * [Why Galactus](#-why-galactus)
@@ -15,6 +19,7 @@ You write a pipeline once and run it anywhere: on a laptop, on a Slurm cluster o
   * [Fast by design](#3-fast-by-design)
   * [Runs where your data is](#4-runs-where-your-data-is)
 * [Install](#install)
+  * [Packaging status](#packaging-status)
 * [Quickstart](#quickstart)
 * [Benchmarks](#benchmarks)
 * [Architecture](#architecture)
@@ -118,6 +123,12 @@ Or install it from crates.io (requires a Rust toolchain):
 ```bash
 cargo install galactus-cli
 ```
+
+### Packaging status
+
+[![Packaging status](https://repology.org/badge/latest-versions/galactus-cli.svg)](https://repology.org/project/galactus-cli/versions)
+
+The `galactus` binary ships as the [`galactus-cli`](https://crates.io/crates/galactus-cli) crate (backed by the `galactus-core` and `galactus-kernels` library crates) and as prebuilt binaries on each [GitHub Release](https://github.com/2SpaceMasterRace/galactus/releases), whose notes and the [changelog](CHANGELOG.md) Release Please generates from conventional commits. Repology tracks distribution packaging automatically once a distribution picks the package up.
 
 The Python distribution is `galactus-py`, imported as `galactus`. Installing from Git or a source checkout requires Python 3.15 and a Rust toolchain. Use the [uv](https://docs.astral.sh/uv/) version pinned in [`pyproject.toml`](pyproject.toml); uv builds the Rust extension through Maturin.
 
