@@ -4,7 +4,8 @@ use std::path::Path;
 
 use console::{Color, Style, Term, measure_text_width};
 use galactus_core::{
-    BloomStats, ExactStats, IngestStats, LinesStats, MinhashStats, QualityStats, UrlStats,
+    BloomStats, DecontaminateStats, ExactStats, IngestStats, LinesStats, MinhashStats,
+    QualityStats, UrlStats,
 };
 use indicatif::{ProgressBar, ProgressStyle};
 
@@ -120,6 +121,82 @@ pub(crate) fn quality(path: &Path, stats: &QualityStats) -> io::Result<()> {
     )?;
     writeln!(out)?;
     render_funnel(&mut out, layout, &stats.funnel)
+}
+
+pub(crate) fn decontaminate(path: &Path, stats: &DecontaminateStats) -> io::Result<()> {
+    let rows = stats.rows;
+    let layout = Layout::stdout();
+    let mut out = io::stdout().lock();
+    render_summary(
+        &mut out,
+        "Decontaminate",
+        &[
+            Metric::new("Read", count(rows.rows_read)),
+            Metric::new("Kept", count(rows.rows_kept)).color(Color::Green),
+            Metric::new("Dropped", count(rows.rows_dropped)).color(Color::Yellow),
+            Metric::new("Contaminated", count(rows.rows_contaminated)).color(Color::Yellow),
+            Metric::new("Matches", count(rows.matches)),
+            Metric::new("N-gram", format!("{} words", stats.ngram)),
+            Metric::new("Index", format!("{} n-grams", count(stats.index_ngrams))),
+            Metric::new(
+                "Cache",
+                if stats.cached { "hit" } else { "miss" }.to_owned(),
+            ),
+            Metric::new("Elapsed", format!("{:.2} s", stats.elapsed_seconds)),
+            Metric::new("Throughput", rate(rows.rows_read, stats.elapsed_seconds)),
+        ],
+        path,
+        "documents.parquet  decisions.parquet  matches.parquet",
+        layout,
+        stats.cached.then_some(stats.elapsed_seconds),
+    )?;
+    writeln!(out)?;
+    let splits: Vec<_> = stats
+        .splits
+        .iter()
+        .map(|split| {
+            [
+                Cell::label(split.benchmark.as_str()),
+                Cell::plain(split.split.as_str()),
+                Cell::number(count(split.records), Color::Cyan),
+                Cell::number(count(split.empty_records), Color::Cyan),
+                Cell::number(count(split.records_matched), Color::Yellow),
+                Cell::number(count(split.documents), Color::Yellow),
+            ]
+        })
+        .collect();
+    layout.headed_table(
+        &mut out,
+        [
+            "Benchmark",
+            "Split",
+            "Records",
+            "Too short",
+            "Matched",
+            "Documents",
+        ],
+        &splits,
+    )?;
+    if stats.examples.is_empty() {
+        return Ok(());
+    }
+    writeln!(out)?;
+    let examples: Vec<_> = stats
+        .examples
+        .iter()
+        .map(|example| {
+            [
+                Cell::label(format!(
+                    "{}:{}:{}",
+                    example.benchmark, example.split, example.record
+                )),
+                Cell::plain(example.doc_id.as_str()),
+                Cell::plain(format!("{}..{}", example.start, example.end)),
+                Cell::plain(escape_controls(&example.text)),
+            ]
+        })
+        .collect();
+    layout.headed_table(&mut out, ["Record", "Document", "Bytes", "Text"], &examples)
 }
 
 fn render_funnel(

@@ -314,6 +314,15 @@ Apply quality rules or scores to decide which documents to keep. Use a [dataset 
 
 Use n-gram matching to remove text that overlaps with selected evaluation benchmarks before training.
 
+```sh
+scripts/fetch-benchmarks
+galactus decontaminate runs/run-abc runs/
+```
+
+Drops every document sharing a 13-word n-gram with an MMLU, GSM8K or
+HellaSwag record and writes each match's byte span to `matches.parquet`. See
+[`demos/05-decontaminate`](demos/05-decontaminate/README.md).
+
 ### Mix
 
 Combine curated sources using explicit weights so the training mix is set by the recipe.

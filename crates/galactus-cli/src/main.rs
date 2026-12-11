@@ -14,10 +14,11 @@ use clap::{ArgGroup, Parser, Subcommand, ValueEnum};
 use terminal::ACCENT_ANSI;
 
 use galactus_core::{
-    BloomOptions, BloomProgress, ExactOptions, ExactProgress, IngestOptions, LinesOptions,
-    LinesProgress, MinhashOptions, MinhashPhase, MinhashProgress, QualityOptions, QualityProgress,
-    QualitySelection, Rule, UrlOptions, UrlProgress, bloom_dedup, exact_dedup, ingest,
-    ingest_shards, line_dedup, minhash_dedup, quality_filter, url_dedup,
+    Benchmark, BloomOptions, BloomProgress, DecontaminateOptions, DecontaminateProgress,
+    ExactOptions, ExactProgress, IngestOptions, LinesOptions, LinesProgress, MinhashOptions,
+    MinhashPhase, MinhashProgress, QualityOptions, QualityProgress, QualitySelection, Rule,
+    UrlOptions, UrlProgress, bloom_dedup, decontaminate, exact_dedup, ingest, ingest_shards,
+    line_dedup, minhash_dedup, quality_filter, url_dedup,
 };
 
 mod terminal;
@@ -70,6 +71,42 @@ enum Command {
         #[command(subcommand)]
         method: Dedup,
     },
+    /// Drop documents that contain evaluation benchmark text.
+    #[command(
+        after_help = "A document is contaminated when it shares an n-gram of normalized words (digits kept, at least one letter) with a benchmark record: question then correct answer. Benchmark files are pinned by SHA-256; fetch them with scripts/fetch-benchmarks.\n\nExamples:\n  galactus decontaminate runs/run-abc runs/\n  galactus decontaminate runs/run-abc runs/ --benchmarks mmlu --ngram 8 --keep-contaminated"
+    )]
+    Decontaminate {
+        /// A completed Galactus run directory.
+        input: PathBuf,
+        /// The parent directory for the new run.
+        destination: PathBuf,
+        /// Comma-separated benchmarks to match against.
+        #[arg(
+            long,
+            value_enum,
+            value_delimiter = ',',
+            default_value = "mmlu,gsm8k,hellaswag"
+        )]
+        benchmarks: Vec<BenchmarkArg>,
+        /// Directory holding <benchmark>/<split>.parquet.
+        #[arg(long, default_value = DecontaminateOptions::DEFAULT_BENCHMARK_DIR)]
+        benchmark_dir: PathBuf,
+        /// Words per n-gram.
+        #[arg(long, default_value_t = DecontaminateOptions::default().ngram)]
+        ngram: NonZeroUsize,
+        /// Tag contaminated documents but keep them.
+        #[arg(long)]
+        keep_contaminated: bool,
+        /// Most benchmark n-grams to index, about 24 bytes each.
+        #[arg(long, default_value_t = DecontaminateOptions::default().max_ngrams)]
+        max_ngrams: NonZeroUsize,
+        /// Rows per read batch (1–4,096).
+        #[arg(long, default_value_t = DecontaminateOptions::default().batch_rows)]
+        batch_rows: NonZeroUsize,
+        /// Do not read or store results in the local cache.
+        #[arg(long)]
+        no_cache: bool,
+    },
     /// Update the galactus binary to the latest release.
     Update {
         /// Only report whether an update is available.
@@ -119,6 +156,26 @@ enum CacheCommand {
         #[arg(long)]
         max_mib: usize,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum BenchmarkArg {
+    /// MMLU dev, validation and test.
+    Mmlu,
+    /// GSM8K test.
+    Gsm8k,
+    /// HellaSwag validation.
+    Hellaswag,
+}
+
+impl From<BenchmarkArg> for Benchmark {
+    fn from(arg: BenchmarkArg) -> Self {
+        match arg {
+            BenchmarkArg::Mmlu => Self::Mmlu,
+            BenchmarkArg::Gsm8k => Self::Gsm8k,
+            BenchmarkArg::Hellaswag => Self::Hellaswag,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -270,6 +327,39 @@ fn run(cli: Cli) -> anyhow::Result<()> {
                 terminal::cache_pruned(removed, max_mib).context("write cache prune summary")
             }
         },
+        Command::Decontaminate {
+            input,
+            destination,
+            benchmarks,
+            benchmark_dir,
+            ngram,
+            keep_contaminated,
+            max_ngrams,
+            batch_rows,
+            no_cache,
+        } => {
+            terminal::apply_no_cache(no_cache);
+            let options = DecontaminateOptions {
+                benchmarks: benchmarks.into_iter().map(Benchmark::from).collect(),
+                benchmark_dir,
+                ngram,
+                keep_contaminated,
+                max_ngrams,
+                batch_rows,
+            };
+            let bar = terminal::progress("Decontaminate");
+            let result = decontaminate(
+                &input,
+                &destination,
+                options,
+                |progress: DecontaminateProgress| {
+                    terminal::advance(&bar, progress.rows_total, progress.rows_read);
+                },
+            );
+            bar.finish_and_clear();
+            let (output, stats) = result?;
+            terminal::decontaminate(&output, &stats).context("write decontamination summary")
+        }
         Command::Filter {
             input,
             destination,

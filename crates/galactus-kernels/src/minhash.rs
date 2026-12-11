@@ -41,7 +41,7 @@ const ASCII_PUNCTUATION: u128 = {
     bits
 };
 
-fn is_punctuation(c: char) -> bool {
+pub(crate) fn is_punctuation(c: char) -> bool {
     match u32::from(c) {
         ascii @ 0..128 => ASCII_PUNCTUATION & (1 << ascii) != 0,
         128..160 => true,
@@ -49,7 +49,7 @@ fn is_punctuation(c: char) -> bool {
     }
 }
 
-fn is_decimal(c: char) -> bool {
+pub(crate) fn is_decimal(c: char) -> bool {
     if c.is_ascii() {
         c.is_ascii_digit()
     } else {
@@ -58,7 +58,7 @@ fn is_decimal(c: char) -> bool {
 }
 
 /// Separators that join two digit runs into one number.
-fn is_decimal_separator(c: char) -> bool {
+pub(crate) fn is_decimal_separator(c: char) -> bool {
     matches!(c, '.' | ',' | '،' | '٫' | '⎖' | '⎗' | '⎘')
 }
 

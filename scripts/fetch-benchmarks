@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Download the benchmark files `galactus decontaminate` reads, pinned by
+# Hugging Face revision and checked against the SHA-256 the stage expects.
+#
+#   scripts/fetch-benchmarks [DIR]   (default: data/demo/r5)
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+dir=${1:-data/demo/r5}
+
+# benchmark split dataset revision path sha256
+files="
+mmlu dev cais/mmlu c30699e8356da336a370243923dbaf21066bb9fe all/dev-00000-of-00001.parquet 2b19bde1ed8ca6b482fb283abc90e8e0d9d228947029c0b91795d64b28b3bc3f
+mmlu validation cais/mmlu c30699e8356da336a370243923dbaf21066bb9fe all/validation-00000-of-00001.parquet 66cdf0b090ccb657d18d13cd81e31fdc55c3467da9642ffb178653268a97c8ef
+mmlu test cais/mmlu c30699e8356da336a370243923dbaf21066bb9fe all/test-00000-of-00001.parquet 74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7
+gsm8k test openai/gsm8k 740312add88f781978c0658806c59bc2815b9866 main/test-00000-of-00001.parquet ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59
+hellaswag validation Rowan/hellaswag 218ec52e09a7e7462a5400043bb9a69a41d06b76 data/validation-00000-of-00001.parquet 899813071e1e95efafec90f856e1987d2150fa4d020fc005df6962c259f660cd
+"
+
+sha256() {
+    if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
+
+while read -r benchmark split dataset revision path sha; do
+    [[ -n "$benchmark" ]] || continue
+    out="$dir/$benchmark/$split.parquet"
+    if [[ -f "$out" && "$(sha256 "$out")" == "$sha" ]]; then
+        printf 'ok       %s\n' "$out"
+        continue
+    fi
+    mkdir -p "$dir/$benchmark"
+    url="https://huggingface.co/datasets/$dataset/resolve/$revision/$path"
+    curl --fail --silent --show-error --location --retry 3 "$url" --output "$out.part"
+    actual=$(sha256 "$out.part")
+    if [[ "$actual" != "$sha" ]]; then
+        rm -f "$out.part"
+        printf 'error: %s has SHA-256 %s, expected %s\n' "$url" "$actual" "$sha" >&2
+        exit 1
+    fi
+    mv "$out.part" "$out"
+    printf 'fetched  %s\n' "$out"
+done <<< "$files"
