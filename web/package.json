@@ -35,7 +35,7 @@
   "devDependencies": {
     "@antithesishq/bombadil": "0.8.1",
     "@axe-core/playwright": "4.14.1",
-    "@babel/core": "7.29.0",
+    "@babel/core": "8.1.7",
     "@effect/tsgo": "0.76.2",
     "@effect/vitest": "4.2.1",
     "@playwright/test": "1.65.2",
